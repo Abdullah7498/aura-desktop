@@ -24,6 +24,13 @@ export const STUDIO_SETTING_TYPES = Object.freeze({
     'island-priority-brightness': 'int', 'island-priority-battery': 'int',
     'island-priority-bluetooth': 'int', 'island-priority-timer': 'int',
     'island-priority-notifications': 'int', 'island-priority-recording': 'int',
+    'control-center-enabled': 'boolean', 'control-center-position': 'string',
+    'control-center-layout': 'string', 'control-center-width': 'int',
+    'control-center-control-size': 'string',
+    'control-center-opacity': 'int', 'control-center-corner-radius': 'int',
+    'control-center-animations': 'boolean', 'control-center-controls': 'strv',
+    'control-center-saved-layouts': 'string',
+    'control-center-focus-mode': 'boolean', 'control-center-focus-restore-banners': 'boolean',
 });
 
 export const PROFILE_SETTING_KEYS = Object.freeze(
@@ -83,6 +90,14 @@ function configFields(values) {
         'island-priority-brightness': ['islandPriorityBrightness'], 'island-priority-battery': ['islandPriorityBattery'],
         'island-priority-bluetooth': ['islandPriorityBluetooth'], 'island-priority-timer': ['islandPriorityTimer'],
         'island-priority-notifications': ['islandPriorityNotifications'], 'island-priority-recording': ['islandPriorityRecording'],
+        'control-center-enabled': ['controlCenterEnabled'], 'control-center-position': ['controlCenterPosition'],
+        'control-center-layout': ['controlCenterLayout'], 'control-center-width': ['controlCenterWidth'],
+        'control-center-control-size': ['controlCenterControlSize'],
+        'control-center-opacity': ['controlCenterOpacity'], 'control-center-corner-radius': ['controlCenterCornerRadius'],
+        'control-center-animations': ['controlCenterAnimations'],
+        'control-center-controls': ['controlCenterControls'], 'control-center-saved-layouts': ['controlCenterSavedLayouts'],
+        'control-center-focus-mode': ['controlCenterFocusMode'],
+        'control-center-focus-restore-banners': ['controlCenterFocusRestoreBanners'],
     };
     for (const [key, [name, transform]] of Object.entries(mappings)) {
         if (Object.hasOwn(values, key))

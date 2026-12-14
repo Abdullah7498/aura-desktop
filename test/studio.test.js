@@ -21,6 +21,13 @@ const DEFAULTS = {
     'toggle-island': ['<Super><Shift>i'], 'island-priority-mpris': 90, 'island-priority-volume': 60,
     'island-priority-brightness': 55, 'island-priority-battery': 65, 'island-priority-bluetooth': 50,
     'island-priority-timer': 80, 'island-priority-notifications': 70, 'island-priority-recording': 85,
+    'control-center-enabled': true, 'control-center-position': 'right', 'control-center-layout': 'expanded',
+    'control-center-control-size': 'normal', 'control-center-width': 380, 'control-center-opacity': 94,
+    'control-center-corner-radius': 20, 'control-center-animations': true,
+    'control-center-controls': ['network', 'bluetooth', 'volume', 'brightness', 'battery', 'power-profile',
+        'dark-mode', 'night-light', 'do-not-disturb', 'airplane', 'media', 'recording', 'focus', 'performance'],
+    'control-center-saved-layouts': '', 'control-center-focus-mode': false,
+    'control-center-focus-restore-banners': true,
 };
 
 class MockSettings {
@@ -93,6 +100,24 @@ test('Studio validates, profiles, undoes, and resets Aura Island settings', () =
     history.reset(['island-enabled', 'island-width']);
     assert.equal(settings.get_boolean('island-enabled'), true);
     assert.equal(settings.get_int('island-width'), 360);
+    history.dispose();
+});
+
+test('Studio stores Control Center layout changes in history and profiles', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    history.apply({'control-center-position': 'left', 'control-center-layout': 'compact',
+        'control-center-control-size': 'large', 'control-center-controls': ['network', 'volume']});
+    assert.equal(settings.get_string('control-center-position'), 'left');
+    assert.deepEqual(settings.get_strv('control-center-controls'), ['network', 'volume']);
+    const profile = saveProfile('', 'Control Center', readStudioValues(settings));
+    const parsed = parseProfilesJson(profile);
+    assert.equal(parsed.valid, true, parsed.errors.join('; '));
+    assert.equal(parsed.value.profiles[0].values['control-center-layout'], 'compact');
+    assert.deepEqual(parsed.value.profiles[0].values['control-center-controls'], ['network', 'volume']);
+    assert.equal(history.undo(), true);
+    assert.equal(settings.get_string('control-center-position'), 'right');
+    assert.deepEqual(settings.get_strv('control-center-controls'), DEFAULTS['control-center-controls']);
     history.dispose();
 });
 

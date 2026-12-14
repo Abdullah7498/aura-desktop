@@ -31,6 +31,17 @@ test('validates Aura Island appearance, provider, timing, shortcut, and priority
     assert.equal(invalid.errors.length, 7);
 });
 
+test('validates Control Center control ordering, layout, and saved layout document', () => {
+    assert.equal(validateConfig({controlCenterPosition: 'left', controlCenterLayout: 'compact',
+        controlCenterControlSize: 'large', controlCenterControls: ['network', 'brightness'],
+        controlCenterSavedLayouts: '{"version":1,"layouts":[{"name":"Travel","controls":["network"],"style":"compact"}]}'}).valid, true);
+    const invalid = validateConfig({controlCenterPosition: 'center', controlCenterLayout: 'small',
+        controlCenterControlSize: 'huge', controlCenterWidth: 900,
+        controlCenterControls: ['network', 'network'], controlCenterSavedLayouts: '{broken'});
+    assert.equal(invalid.valid, false);
+    assert.equal(invalid.errors.length, 6);
+});
+
 test('rejects invalid monitor, dimension, and component ordering values', () => {
     const result = validateConfig({dockMonitor: 8, dockLayout: 'glassy', panelHeight: 100,
         panelMargin: -1, panelComponentOrder: ['workspaces', 'workspaces']});

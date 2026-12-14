@@ -1,3 +1,5 @@
+import {CONTROL_CENTER_CONTROLS, validateControlCenterLayouts} from './control-center-model.js';
+
 export const DEFAULTS = Object.freeze({
     dockPosition: 'bottom',
     dockLayout: 'floating',
@@ -44,6 +46,18 @@ export const DEFAULTS = Object.freeze({
     islandPriorityTimer: 80,
     islandPriorityNotifications: 70,
     islandPriorityRecording: 85,
+    controlCenterEnabled: true,
+    controlCenterPosition: 'right',
+    controlCenterLayout: 'expanded',
+    controlCenterControlSize: 'normal',
+    controlCenterWidth: 380,
+    controlCenterOpacity: 94,
+    controlCenterCornerRadius: 20,
+    controlCenterAnimations: true,
+    controlCenterControls: [...CONTROL_CENTER_CONTROLS],
+    controlCenterSavedLayouts: '',
+    controlCenterFocusMode: false,
+    controlCenterFocusRestoreBanners: true,
 });
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -117,6 +131,30 @@ export function validateConfig(input) {
     if (typeof value.toggleDockShortcut !== 'string' ||
         !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value.toggleDockShortcut))
         errors.push('toggleDockShortcut must be a valid accelerator string');
+    if (typeof value.controlCenterEnabled !== 'boolean')
+        errors.push('controlCenterEnabled must be a boolean');
+    if (typeof value.controlCenterFocusMode !== 'boolean' || typeof value.controlCenterFocusRestoreBanners !== 'boolean')
+        errors.push('Control Center focus flags must be booleans');
+    if (!['left', 'right'].includes(value.controlCenterPosition))
+        errors.push('controlCenterPosition must be left or right');
+    if (!['compact', 'expanded'].includes(value.controlCenterLayout))
+        errors.push('controlCenterLayout must be compact or expanded');
+    if (!['small', 'normal', 'large'].includes(value.controlCenterControlSize))
+        errors.push('controlCenterControlSize must be small, normal, or large');
+    if (!Number.isInteger(value.controlCenterWidth) || value.controlCenterWidth < 300 || value.controlCenterWidth > 520)
+        errors.push('controlCenterWidth must be an integer from 300 to 520');
+    if (!Number.isInteger(value.controlCenterOpacity) || value.controlCenterOpacity < 50 || value.controlCenterOpacity > 100)
+        errors.push('controlCenterOpacity must be an integer from 50 to 100');
+    if (!Number.isInteger(value.controlCenterCornerRadius) || value.controlCenterCornerRadius < 0 || value.controlCenterCornerRadius > 40)
+        errors.push('controlCenterCornerRadius must be an integer from 0 to 40');
+    if (typeof value.controlCenterAnimations !== 'boolean')
+        errors.push('controlCenterAnimations must be a boolean');
+    if (!Array.isArray(value.controlCenterControls) || new Set(value.controlCenterControls).size !== value.controlCenterControls.length ||
+        value.controlCenterControls.some(key => !CONTROL_CENTER_CONTROLS.includes(key)))
+        errors.push('controlCenterControls must contain unique supported control ids');
+    if (typeof value.controlCenterSavedLayouts !== 'string' ||
+        !validateControlCenterLayouts(value.controlCenterSavedLayouts).valid)
+        errors.push('controlCenterSavedLayouts must be valid declarative layout JSON');
     return {valid: errors.length === 0, errors, value};
 }
 

@@ -51,5 +51,17 @@
     <key name="island-priority-timer" type="i"><default>80</default><range min="0" max="100"/><summary>Timer activity priority</summary></key>
     <key name="island-priority-notifications" type="i"><default>70</default><range min="0" max="100"/><summary>Notification activity priority</summary></key>
     <key name="island-priority-recording" type="i"><default>85</default><range min="0" max="100"/><summary>Recording activity priority</summary></key>
+    <key name="control-center-enabled" type="b"><default>true</default><summary>Enable Aura Control Center</summary></key>
+    <key name="control-center-position" type="s"><default>'right'</default><choices><choice value='left'/><choice value='right'/></choices><summary>Control Center panel position</summary></key>
+    <key name="control-center-layout" type="s"><default>'expanded'</default><choices><choice value='compact'/><choice value='expanded'/></choices><summary>Control Center layout</summary></key>
+    <key name="control-center-control-size" type="s"><default>'normal'</default><choices><choice value='small'/><choice value='normal'/><choice value='large'/></choices><summary>Control Center control size</summary></key>
+    <key name="control-center-width" type="i"><default>380</default><range min="300" max="520"/><summary>Control Center width</summary></key>
+    <key name="control-center-opacity" type="i"><default>94</default><range min="50" max="100"/><summary>Control Center opacity</summary></key>
+    <key name="control-center-corner-radius" type="i"><default>20</default><range min="0" max="40"/><summary>Control Center corner radius</summary></key>
+    <key name="control-center-animations" type="b"><default>true</default><summary>Animate the Control Center menu</summary></key>
+    <key name="control-center-controls" type="as"><default>['network', 'bluetooth', 'volume', 'brightness', 'battery', 'power-profile', 'dark-mode', 'night-light', 'do-not-disturb', 'airplane', 'media', 'recording', 'focus', 'performance']</default><summary>Visible Control Center controls in order</summary></key>
+    <key name="control-center-saved-layouts" type="s"><default>''</default><summary>Saved Control Center layouts</summary></key>
+    <key name="control-center-focus-mode" type="b"><default>false</default><summary>Aura Focus Mode is active</summary></key>
+    <key name="control-center-focus-restore-banners" type="b"><default>true</default><summary>Previous notification banner state for Focus Mode</summary></key>
   </schema>
 </schemalist>

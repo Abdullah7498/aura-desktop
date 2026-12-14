@@ -113,6 +113,24 @@ export class ThemeEngine {
         ].join(';'));
     }
 
+    styleControlCenter(actor, config = {}) {
+        const token = createDesignTokens(this._theme, 'controlCenter');
+        const surface = colorToRgba(this._theme.components.controlCenter.surfaceColor,
+            (config.controlCenterOpacity ?? 94) / 100);
+        this.apply(actor, [
+            `background-color: ${surface}`,
+            `color: ${token.foreground}`,
+            `border: ${token.border}`,
+            `border-radius: ${config.controlCenterCornerRadius ?? 20}px`,
+            `box-shadow: ${token.shadow}`,
+            `padding: ${token.spacing}`,
+            `spacing: ${token.gap}`,
+            `font-family: "${token.fontFamily}"`,
+            `font-size: ${token.fontSize}`,
+            `font-weight: ${token.fontWeight}`,
+        ].join(';'));
+    }
+
     iconSize(component = 'dock') {
         return this._theme.components[component].iconSize;
     }

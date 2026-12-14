@@ -54,11 +54,13 @@ gnome-extensions disable aura-desktop@auradesktop.local
 8. With autohide enabled, use the edge reveal strip, move onto the dock, then away. Repeat on all four edges. Try intelligent hide with windows overlapping and away from each dock edge. Try magnification with animations both enabled and disabled.
 9. In Aura Panel preferences, adjust style, height, margins, Aura workspace/app indicators and their order. Confirm the native clock, quick settings, and system status controls remain functional.
 10. In Aura Island preferences, enable/disable providers, change priority and position/shape/size/timing controls, then try the shortcut and mouse/keyboard expand/collapse. Test MPRIS play/pause/skip, volume and brightness changes, battery/charging, Bluetooth connect/disconnect, five minute timer start/cancel/completion, notifications, and screen recording when each service/device is available. Confirm notification contents never appear and no Aura notification appears while locked. Downloads are unavailable because apps do not share a standard progress interface.
-11. In Performance, try Lite, Balanced, and Ultra; verify individual animation and shadow overrides can be changed. Real-time blur is unavailable. On Lite, confirm Adaptive Colors and magnification turn off. Toggle Dock, Panel, and Island in Modules.
-12. Save a named desktop profile, change appearance/layout, restore it, then undo and redo changes. Reset a single setting and test Reset all after confirming the dialog.
-13. Check keyboard navigation, accessible names, overview/fullscreen behavior, multiple monitors, fractional scaling, and session lock/unlock.
-14. Disable the extension and confirm the native panel styling, indicators, dock actors, Island surface, and keybindings return to their prior state.
-15. Re-enable, then verify user-level removal and recovery:
+11. In Control Center preferences, disable/re-enable controls and reorder Wi-Fi, Bluetooth, volume, brightness, battery, power profiles, appearance toggles, media, recording, Focus, and performance. Change menu size/layout/position/opacity/radius and toggle menu animation (GNOME reduced motion remains authoritative). Save, apply, and delete named Control Center layouts.
+12. In Control Center, adjust volume and brightness and verify they track GNOME Shell. Toggle Wi-Fi/Bluetooth and confirm the status changes; open Networks/Devices to reach GNOME’s native detail menus. Try power profile, dark mode, Night Light on supported displays, DND, airplane mode on supported hardware, MPRIS controls, screen recording, Focus Mode restore behavior, and Aura performance profiles. Confirm absent services/hardware display as unavailable and denied system requests do not bypass policy.
+13. In Performance, try Lite, Balanced, and Ultra; verify individual animation and shadow overrides can be changed. Real-time blur is unavailable. On Lite, confirm Adaptive Colors and magnification turn off. Toggle Dock, Panel, Island, and Control Center in Modules.
+14. Save a named desktop profile, change appearance/layout, restore it, then undo and redo changes. Reset a single setting and test Reset all after confirming the dialog.
+15. Check keyboard navigation, accessible names, overview/fullscreen behavior, multiple monitors, fractional scaling, and session lock/unlock.
+16. Disable the extension and confirm the native panel styling, indicators, dock actors, Island surface, Control Center menu, and keybindings return to their prior state.
+17. Re-enable, then verify user-level removal and recovery:
 
    ```sh
    scripts/uninstall.sh

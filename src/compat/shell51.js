@@ -8,6 +8,9 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import St from 'gi://St';
 import * as ShellVolume from 'resource:///org/gnome/shell/ui/status/volume.js';
+import * as ShellRfkill from 'resource:///org/gnome/shell/ui/status/rfkill.js';
+import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
+import {Slider as ShellSlider} from 'resource:///org/gnome/shell/ui/slider.js';
 
 /**
  * GNOME Shell 51 integration seam. Keep Shell UI imports and version-sensitive
@@ -177,4 +180,24 @@ export function isScreenLocked() {
 
 export function screenShield() {
     return Main.screenShield;
+}
+
+export function nightLightSupported() {
+    return global.backend.get_monitor_manager().night_light_supported;
+}
+
+export function rfkillManager() {
+    return ShellRfkill.getRfkillManager();
+}
+
+export function openSystemQuickSettings() {
+    Main.panel.statusArea.quickSettings?.menu?.open();
+}
+
+export function showScreenRecordingUI() {
+    Screenshot.showScreenRecordingUI();
+}
+
+export function createSlider(value = 0) {
+    return new ShellSlider(value);
 }

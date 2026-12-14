@@ -9,6 +9,7 @@ import {exportThemeDocument, parseThemeJson, validateThemeDocument} from './src/
 import {validateConfig} from './src/core/config.js';
 import {ConfigurationHistory, parseProfilesJson, readStudioValues, saveProfile, deleteProfile,
     STUDIO_SETTING_TYPES} from './src/core/studio.js';
+import {CONTROL_CENTER_CONTROLS, validateControlCenterLayouts, saveControlCenterLayout} from './src/core/control-center-model.js';
 
 const PRESET_LABELS = {
     signature: 'Aura Signature', glass: 'Aura Glass', mono: 'Aura Mono',
@@ -498,10 +499,11 @@ export default class AuraPreferences extends ExtensionPreferences {
                 updateTheme(history, settings, theme => { theme.tokens[token] = THEME_PRESETS[preset].tokens[token]; });
             }});
         }
-        const componentColors = makeGroup(colors, 'Component overrides', 'Dock, Panel, and Island colors can be customized independently. Contrast is checked for both light and dark appearances.');
+        const componentColors = makeGroup(colors, 'Component overrides', 'Dock, Panel, Island, and Control Center colors can be customized independently. Contrast is checked for both light and dark appearances.');
         const componentColorControls = {};
-        for (const component of ['dock', 'panel', 'island']) {
-            const group = makeGroup(colors, `${component === 'dock' ? 'Dock' : component === 'panel' ? 'Panel' : 'Island'} colors`);
+        for (const component of ['dock', 'panel', 'island', 'controlCenter']) {
+            const componentLabel = {dock: 'Dock', panel: 'Panel', island: 'Island', controlCenter: 'Control Center'}[component];
+            const group = makeGroup(colors, `${componentLabel} colors`);
             for (const [label, token] of [['Accent', 'accentColor'], ['Background', 'backgroundColor'], ['Foreground', 'foregroundColor']]) {
                 const document = themeDocument(settings);
                 const base = document.tokens;
@@ -530,7 +532,7 @@ export default class AuraPreferences extends ExtensionPreferences {
             const current = themeDocument(settings);
             for (const token of ['accentLight', 'accentDark'])
                 accentControls[token].refresh(current.tokens[token]);
-            for (const component of ['dock', 'panel', 'island']) {
+            for (const component of ['dock', 'panel', 'island', 'controlCenter']) {
                 for (const token of ['accentColor', 'backgroundColor', 'foregroundColor']) {
                     const fallback = token === 'accentColor' ? current.tokens.accentLight :
                         token === 'backgroundColor' ? current.tokens.backgroundLight : current.tokens.foregroundLight;
@@ -639,6 +641,137 @@ export default class AuraPreferences extends ExtensionPreferences {
         const islandAvailability = makeGroup(island, 'Availability');
         makeActionRow(islandAvailability, 'Downloads', 'No common Shell or D-Bus progress source is available.');
 
+        const controlCenter = makePage(window, 'Control Center', 'preferences-system-symbolic', 'Customize a native panel menu that uses GNOME Shell and desktop services for its controls. Unavailable hardware controls remain disabled.');
+        const ccAppearance = makeGroup(controlCenter, 'Control Center appearance and placement');
+        status.controlCenter = addStatus(ccAppearance);
+        addSwitch(ccAppearance, {settings, history, key: 'control-center-enabled', title: 'Enable Aura Control Center', status: status.controlCenter});
+        addSettingCombo(ccAppearance, {settings, history, key: 'control-center-position', title: 'Panel position',
+            values: ['left', 'right'], labels: ['Left side', 'Right side'], status: status.controlCenter, tracked});
+        addSettingCombo(ccAppearance, {settings, history, key: 'control-center-layout', title: 'Layout',
+            values: ['compact', 'expanded'], labels: ['Compact', 'Expanded'], status: status.controlCenter, tracked});
+        addSettingCombo(ccAppearance, {settings, history, key: 'control-center-control-size', title: 'Control size',
+            values: ['small', 'normal', 'large'], labels: ['Small', 'Normal', 'Large'], status: status.controlCenter, tracked});
+        addSwitch(ccAppearance, {settings, history, key: 'control-center-focus-mode', title: 'Focus Mode',
+            subtitle: 'Suppress notification banners and restore their previous state when disabled.', status: status.controlCenter});
+        addSettingSlider(ccAppearance, {settings, history, key: 'control-center-width', title: 'Menu width (pixels)', min: 300, max: 520, step: 10, status: status.controlCenter, tracked, timers});
+        addSettingSlider(ccAppearance, {settings, history, key: 'control-center-opacity', title: 'Surface opacity (%)', min: 50, max: 100, status: status.controlCenter, tracked, timers});
+        addSettingSlider(ccAppearance, {settings, history, key: 'control-center-corner-radius', title: 'Corner radius (pixels)', min: 0, max: 40, status: status.controlCenter, tracked, timers});
+        addSwitch(ccAppearance, {settings, history, key: 'control-center-animations', title: 'Animate menu',
+            subtitle: 'GNOME reduced motion always takes precedence.', status: status.controlCenter});
+
+        const controlGroup = makeGroup(controlCenter, 'Controls and order', 'Toggle controls on or off, then move enabled controls with the arrows. Wi-Fi and Bluetooth changes go through their system services and respect system permissions.');
+        const ccLabels = {
+            network: 'Wi-Fi', bluetooth: 'Bluetooth', volume: 'Volume', brightness: 'Brightness',
+            battery: 'Battery', 'power-profile': 'Power Profile', 'dark-mode': 'Dark Mode',
+            'night-light': 'Night Light', 'do-not-disturb': 'Do Not Disturb', airplane: 'Airplane Mode',
+            media: 'Media Playback', recording: 'Screen Recording', focus: 'Focus Mode', performance: 'Aura Performance',
+        };
+        let controlRows = new Map();
+        let controlSwitches = new Map();
+        let syncingControlSwitches = false;
+        const reorderRows = () => {
+            const order = settings.get_strv('control-center-controls');
+            const fullOrder = [...order, ...CONTROL_CENTER_CONTROLS.filter(id => !order.includes(id))];
+            syncingControlSwitches = true;
+            for (const [id, toggle] of controlSwitches)
+                toggle.active = order.includes(id);
+            syncingControlSwitches = false;
+            for (const [id, row] of controlRows) {
+                if (row.get_parent() === controlGroup) controlGroup.remove(row);
+            }
+            for (const id of fullOrder) {
+                const row = controlRows.get(id);
+                if (row) controlGroup.add(row);
+            }
+        };
+        for (const id of CONTROL_CENTER_CONTROLS) {
+            const row = new Adw.ActionRow({title: ccLabels[id]});
+            const controls = settings.get_strv('control-center-controls');
+            const toggle = new Gtk.Switch({active: controls.includes(id), valign: Gtk.Align.CENTER});
+            toggle.connect('notify::active', () => {
+                if (syncingControlSwitches) return;
+                const next = settings.get_strv('control-center-controls').filter(value => value !== id);
+                if (toggle.active) next.push(id);
+                runSafely(() => history.apply({'control-center-controls': next}), status.controlCenter);
+            });
+            row.add_suffix(toggle);
+            controlSwitches.set(id, toggle);
+            row.activatable_widget = toggle;
+            const up = new Gtk.Button({icon_name: 'go-up-symbolic', tooltip_text: 'Move control up', valign: Gtk.Align.CENTER});
+            up.add_css_class('flat');
+            const down = new Gtk.Button({icon_name: 'go-down-symbolic', tooltip_text: 'Move control down', valign: Gtk.Align.CENTER});
+            down.add_css_class('flat');
+            const move = delta => {
+                const order = settings.get_strv('control-center-controls');
+                const index = order.indexOf(id);
+                const nextIndex = index + delta;
+                if (index < 0 || nextIndex < 0 || nextIndex >= order.length) return;
+                [order[index], order[nextIndex]] = [order[nextIndex], order[index]];
+                runSafely(() => history.apply({'control-center-controls': order}), status.controlCenter);
+            };
+            up.connect('clicked', () => move(-1)); down.connect('clicked', () => move(1));
+            row.add_suffix(up); row.add_suffix(down);
+            controlRows.set(id, row);
+        }
+        connectTracked(settings, 'changed::control-center-controls', reorderRows, tracked);
+        reorderRows();
+
+        const layoutsGroup = makeGroup(controlCenter, 'Saved Control Center layouts');
+        const layoutName = new Adw.EntryRow({title: 'Layout name'});
+        layoutsGroup.add(layoutName);
+        const saveLayout = new Gtk.Button({label: 'Save current layout', valign: Gtk.Align.CENTER});
+        layoutName.add_suffix(saveLayout);
+        saveLayout.connect('clicked', () => runSafely(() => {
+            const saved = saveControlCenterLayout(settings.get_string('control-center-saved-layouts'),
+                layoutName.text.trim(), settings.get_strv('control-center-controls'), settings.get_string('control-center-layout'), {
+                    position: settings.get_string('control-center-position'),
+                    controlSize: settings.get_string('control-center-control-size'),
+                    width: settings.get_int('control-center-width'), opacity: settings.get_int('control-center-opacity'),
+                    cornerRadius: settings.get_int('control-center-corner-radius'),
+                    animations: settings.get_boolean('control-center-animations'),
+                });
+            history.apply({'control-center-saved-layouts': saved});
+            layoutName.set_text(''); setStatus(status.controlCenter, 'Control Center layout saved.');
+        }, status.controlCenter));
+        const layoutDocument = new Gtk.StringList();
+        const selectedLayout = new Adw.ComboRow({title: 'Saved layout', model: layoutDocument});
+        layoutsGroup.add(selectedLayout);
+        const layoutActions = new Adw.ActionRow({title: 'Restore or remove the selected layout'});
+        const applyLayout = new Gtk.Button({label: 'Apply', valign: Gtk.Align.CENTER});
+        const removeLayout = new Gtk.Button({label: 'Delete', valign: Gtk.Align.CENTER});
+        applyLayout.add_css_class('flat'); removeLayout.add_css_class('flat');
+        layoutActions.add_suffix(applyLayout); layoutActions.add_suffix(removeLayout); layoutsGroup.add(layoutActions);
+        const refreshLayouts = () => {
+            const parsed = validateControlCenterLayouts(settings.get_string('control-center-saved-layouts'));
+            const names = parsed.valid ? parsed.value.layouts.map(layout => layout.name) : [];
+            layoutDocument.splice(0, layoutDocument.get_n_items(), names);
+            if (names.length === 0) selectedLayout.selected = Gtk.INVALID_LIST_POSITION;
+            else if (selectedLayout.selected >= names.length) selectedLayout.selected = 0;
+            applyLayout.sensitive = names.length > 0; removeLayout.sensitive = names.length > 0;
+        };
+        connectTracked(settings, 'changed::control-center-saved-layouts', refreshLayouts, tracked);
+        refreshLayouts();
+        applyLayout.connect('clicked', () => runSafely(() => {
+            const saved = validateControlCenterLayouts(settings.get_string('control-center-saved-layouts')).value.layouts[selectedLayout.selected];
+            if (saved) {
+                const changes = {'control-center-controls': saved.controls, 'control-center-layout': saved.style};
+                const keys = {position: 'control-center-position', controlSize: 'control-center-control-size',
+                    width: 'control-center-width', opacity: 'control-center-opacity', cornerRadius: 'control-center-corner-radius',
+                    animations: 'control-center-animations'};
+                for (const [field, key] of Object.entries(keys)) {
+                    if (Object.hasOwn(saved.appearance ?? {}, field)) changes[key] = saved.appearance[field];
+                }
+                history.apply(changes);
+            }
+        }, status.controlCenter));
+        removeLayout.connect('clicked', () => runSafely(() => {
+            const parsed = validateControlCenterLayouts(settings.get_string('control-center-saved-layouts'));
+            parsed.value.layouts.splice(selectedLayout.selected, 1);
+            history.apply({'control-center-saved-layouts': JSON.stringify(parsed.value)});
+        }, status.controlCenter));
+        const ccAvailability = makeGroup(controlCenter, 'System permissions and availability');
+        makeActionRow(ccAvailability, 'System permissions', 'All Wi-Fi, Bluetooth, and power changes use desktop D-Bus services. Aura does not request elevated access or bypass authorization. Hardware-only airplane-mode blocks remain in force.');
+
         const layouts = makePage(window, 'Layouts', 'view-grid-symbolic', 'Dock, Panel, and Island placement are configured on their own pages. Saved profiles capture the complete supported layout and appearance.');
         const layoutInfo = makeGroup(layouts, 'Current arrangement');
         const dockLayoutSummary = makeActionRow(layoutInfo, 'Dock', '');
@@ -722,9 +855,11 @@ export default class AuraPreferences extends ExtensionPreferences {
         status.modules = addStatus(enabledModules);
         addSwitch(enabledModules, {settings, history, key: 'dock-enabled', title: 'Aura Dock', subtitle: 'Favorites, running applications, and edge placement.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'panel-enabled', title: 'Aura Panel', subtitle: 'Styles the native top panel and optional Aura indicators.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'island-enabled', title: 'Aura Island', subtitle: 'Contextual activity surface and media controls.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'control-center-enabled', title: 'Aura Control Center', subtitle: 'System controls backed by GNOME and desktop services.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'adaptive-accent', title: 'Adaptive Colors', subtitle: 'Extract a local wallpaper accent only when the wallpaper changes.', status: status.modules});
         const futureModules = makeGroup(modules, 'Not available yet');
-        for (const title of ['Dynamic Island', 'Control Center', 'Aura Command', 'Widgets', 'Smart Window Management']) {
+        for (const title of ['Aura Command', 'Widgets', 'Smart Window Management']) {
             const row = makeActionRow(futureModules, title, 'Not implemented in this milestone.');
             row.sensitive = false;
         }

@@ -49,6 +49,18 @@ export function readSettings(settings) {
         islandPriorityTimer: settings.get_int('island-priority-timer'),
         islandPriorityNotifications: settings.get_int('island-priority-notifications'),
         islandPriorityRecording: settings.get_int('island-priority-recording'),
+        controlCenterEnabled: settings.get_boolean('control-center-enabled'),
+        controlCenterPosition: settings.get_string('control-center-position'),
+        controlCenterLayout: settings.get_string('control-center-layout'),
+        controlCenterControlSize: settings.get_string('control-center-control-size'),
+        controlCenterWidth: settings.get_int('control-center-width'),
+        controlCenterOpacity: settings.get_int('control-center-opacity'),
+        controlCenterCornerRadius: settings.get_int('control-center-corner-radius'),
+        controlCenterAnimations: settings.get_boolean('control-center-animations'),
+        controlCenterControls: settings.get_strv('control-center-controls'),
+        controlCenterSavedLayouts: settings.get_string('control-center-saved-layouts'),
+        controlCenterFocusMode: settings.get_boolean('control-center-focus-mode'),
+        controlCenterFocusRestoreBanners: settings.get_boolean('control-center-focus-restore-banners'),
     };
 }
 
