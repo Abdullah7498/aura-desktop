@@ -1,7 +1,7 @@
 # Known limitations
 
 - This Cloud host has no GJS, GNOME Shell, GTK4/Libadwaita desktop session, or Fedora 45 runtime. Shell activation, API behavior, layout, accessibility interaction, crashes, and D-Bus integrations remain unverified locally.
-- The final pre-installation pass also found no Mutter, Xvfb, or nested compositor runtime on the Debian Cloud host. Its 69 passing Node tests, package verification, and isolated install cycle do not establish successful extension startup. Several optional modules are schema-enabled by default, so use the separate-user Lite first-launch sequence in `docs/LOCAL_TESTING.md`.
+- The final pre-installation pass also found no Mutter, Xvfb, or nested compositor runtime on the Debian Cloud host. Passing Cloud tests, package verification, and an isolated install cycle do not establish successful extension startup. Several optional modules are schema-enabled by default, so use the separate-user Lite first-launch sequence in `docs/LOCAL_TESTING.md`.
 - The extension targets GNOME Shell 51. The adapter references version-matched upstream Shell source, but this alpha has not been loaded into an actual 51.1 Wayland session. GNOME Shell private JavaScript modules and status objects may change between Shell releases.
 - As with other Shell extensions, keyboard accelerator and panel-area conflicts with other installed extensions are possible. Change Aura shortcuts in Studio if another extension already owns a combination; broad compatibility testing with third-party extension sets has not been done.
 - Native panel stays at the top; Shell 51 exposes no supported extension API for moving it or changing the native clock format. Aura panel controls style the existing panel and reorder only Aura-owned indicators.

@@ -35,8 +35,8 @@ try {
     await writeFile(`${staged}/INSTALL_INFO`, marker);
     await checkBundleTree(staged);
     const zip = spawnSync('zip', ['-qr', stagedZip, uuid], {cwd: temporary, stdio: 'inherit'});
-    if (zip.error || zip.status !== 0)
-        throw zip.error ?? new Error('zip failed; the zip utility is required to package Aura Desktop');
+    if (zip.error) throw new Error('zip is required to package Aura Desktop', {cause: zip.error});
+    if (zip.status !== 0) throw new Error('zip failed while packaging Aura Desktop');
 
     try {
         const existing = await readFile(`${output}/INSTALL_INFO`, 'utf8');

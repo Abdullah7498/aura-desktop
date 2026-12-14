@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha release candidate — 2026-12-14
+
+- Consolidated foundation, feature, integration, audit, design, performance, and pre-installation verification changes on `release/aura-v0.1.0-alpha`.
+- Corrected the Mutter 51 maximize API calls, validated all 113 GSettings keys and defaults, and hardened install, rollback, and package verification.
+- Added a separate-user, Lite, module-off first-launch guide and graphical/TTY recovery instructions.
+- Built a verified extension ZIP for local acceptance testing. Fedora GNOME Shell runtime and performance results remain pending; no public release has been published.
+
 ## 0.1.0-alpha visual refinement
 
 - Added an Aura-scoped native Shell stylesheet with hover, selected and focus states; included it in ZIP and RPM build inputs.
