@@ -48,7 +48,7 @@ export class ThemeEngine {
             `border: ${token.border}`,
             `border-radius: ${attached ? '0' : token.radius}`,
             `box-shadow: ${token.shadow}`,
-            `padding: ${attached ? '8px' : token.spacing}`,
+            `padding: ${token.spacing}`,
             `spacing: ${token.gap}`,
             `font-family: "${token.fontFamily}"`,
             `font-size: ${token.fontSize}`,
@@ -71,6 +71,19 @@ export class ThemeEngine {
         this.apply(actor, `background-color: ${token.accent}; border-radius: 50%;`);
     }
 
+    styleDockTooltip(actor) {
+        const token = createDesignTokens(this._theme, 'dock');
+        const value = this._theme.components.dock;
+        this.apply(actor, [
+            `background-color: ${token.foreground}`,
+            `color: ${value.backgroundColor}`,
+            `border-radius: ${token.radius}`,
+            `font-family: "${token.fontFamily}"`,
+            `font-size: ${token.fontSize}`,
+            `font-weight: ${token.fontWeight}`,
+        ].join(';'));
+    }
+
     stylePanel(actor, config = {}) {
         const token = createDesignTokens(this._theme, 'panel');
         const floating = config.panelStyle !== 'attached';
@@ -78,7 +91,7 @@ export class ThemeEngine {
         this.apply(actor, [
             `background-color: ${token.surface}`,
             `color: ${token.foreground}`,
-            `border-bottom: ${token.border}`,
+            floating ? `border: ${token.border}` : `border-bottom: ${token.border}`,
             `border-radius: ${floating ? token.radius : '0'}`,
             `box-shadow: ${token.shadow}`,
             `font-family: "${token.fontFamily}"`,
@@ -160,8 +173,17 @@ export class ThemeEngine {
         return this._theme.components[component].iconSize;
     }
 
+    spacing(component = 'dock') {
+        return this._theme.components[component].spacing;
+    }
+
     animationDuration(component = 'dock') {
         return this._theme.components[component].animationDuration;
+    }
+
+    motionDuration(component, requested, defaultRequested = 160) {
+        if (this._theme.reducedMotion || !Number.isFinite(requested)) return 0;
+        return Math.max(0, requested === defaultRequested ? this.animationDuration(component) : requested);
     }
 
     reset(actor) {

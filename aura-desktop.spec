@@ -19,7 +19,7 @@ acceptance testing. The project has not yet declared a redistribution license.
 
 %install
 install -d %{buildroot}%{_datadir}/gnome-shell/extensions/aura-desktop@auradesktop.local
-cp -a metadata.json extension.js prefs.js src schemas assets %{buildroot}%{_datadir}/gnome-shell/extensions/aura-desktop@auradesktop.local/
+cp -a metadata.json extension.js prefs.js stylesheet.css src schemas assets %{buildroot}%{_datadir}/gnome-shell/extensions/aura-desktop@auradesktop.local/
 glib-compile-schemas --strict %{buildroot}%{_datadir}/gnome-shell/extensions/aura-desktop@auradesktop.local/schemas
 
 %files

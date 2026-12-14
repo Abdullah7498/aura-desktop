@@ -1,12 +1,20 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import {Lifecycle} from '../core/lifecycle.js';
 import {IslandActivityModel} from '../core/island-model.js';
 import {ShellActivityProviders} from './island/shell-providers.js';
 import {MprisProvider} from './island/mpris-provider.js';
 import {SystemActivityProviders} from './island/system-providers.js';
 import * as Shell51 from '../compat/shell51.js';
+
+const ACTIVITY_ICONS = Object.freeze({
+    mpris: 'audio-x-generic-symbolic', volume: 'audio-volume-high-symbolic',
+    brightness: 'display-brightness-symbolic', battery: 'battery-symbolic',
+    bluetooth: 'bluetooth-active-symbolic', notifications: 'preferences-system-notifications-symbolic',
+    recording: 'media-record-symbolic', timer: 'alarm-symbolic',
+});
 
 /** Native, event-driven contextual activity surface. */
 export class AuraIsland {
@@ -49,6 +57,15 @@ export class AuraIsland {
         });
         this._position();
         Shell51.connectMonitorChanges(lifecycle, () => this._position());
+        lifecycle.connect(Shell51.screenShield(), 'locked-changed', () => {
+            if (Shell51.isScreenLocked()) {
+                this._root.remove_all_transitions();
+                this._hiding = false;
+                this._root.hide();
+            } else {
+                this._render();
+            }
+        });
 
         const emit = (kind, id, item) => {
             if (kind === 'remove') this._remove(id);
@@ -63,7 +80,6 @@ export class AuraIsland {
             (id, item) => emit('temporary', id, item),
             item => emit('persistent', item.id, item),
             id => emit('remove', id));
-        if (config.islandTimerEnabled) this._addTimerControls();
         lifecycle.add(() => {
             for (const source of this._expirations.values()) Shell51.timeoutSource.clear_timeout(source);
             this._expirations.clear();
@@ -103,8 +119,13 @@ export class AuraIsland {
         const activities = this._model.activities;
         const item = activities[0];
         this._header.destroy_all_children();
+        this._root.accessible_name = item ? `Aura Island: ${item.title}` : 'Aura Island';
+        this._header.add_child(new St.Icon({icon_name: ACTIVITY_ICONS[item?.provider] ?? 'view-more-symbolic',
+            icon_size: 18, style_class: 'aura-island-symbol'}));
         this._title = new St.Label({text: item ? `${item.title}${item.detail ? `  ·  ${item.detail}` : ''}` : 'Aura Island',
             y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+        this._title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._title.clutter_text.single_line_mode = true;
         this._header.add_child(this._title);
         if (item?.media) {
             this._button('media-skip-backward-symbolic', 'Previous track', item.media.previous);
@@ -116,7 +137,11 @@ export class AuraIsland {
         if (this._expanded) {
             for (const activity of activities.slice(0, 5)) {
                 const row = new St.BoxLayout({x_expand: true, style_class: 'aura-island-activity'});
-                row.add_child(new St.Label({text: `${activity.title}${activity.detail ? ` — ${activity.detail}` : ''}`, x_expand: true}));
+                row.add_child(new St.Icon({icon_name: ACTIVITY_ICONS[activity.provider] ?? 'view-more-symbolic', icon_size: 16}));
+                const label = new St.Label({text: `${activity.title}${activity.detail ? ` — ${activity.detail}` : ''}`, x_expand: true});
+                label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                label.clutter_text.single_line_mode = true;
+                row.add_child(label);
                 this._content.add_child(row);
             }
             if (activities.length === 0) {
@@ -146,10 +171,6 @@ export class AuraIsland {
         this._header.add_child(button);
     }
 
-    _addTimerControls() {
-        this._timerControl = true;
-    }
-
     _startTimer(seconds, extend = false) {
         this._timerDeadline = Math.max(GLib.get_monotonic_time() / 1e6, extend ? this._timerDeadline : 0) + seconds;
         const update = () => {
@@ -176,11 +197,12 @@ export class AuraIsland {
     }
 
     _show() {
+        if (Shell51.isScreenLocked()) return;
         if (this._root.visible && !this._hiding) return;
         this._root.remove_all_transitions();
         this._hiding = false;
         this._root.show();
-        const duration = this._config.islandAnimationDuration;
+        const duration = this._theme.motionDuration('island', this._config.islandAnimationDuration);
         if (duration) this._root.ease({opacity: 255,
             duration, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         else this._root.opacity = 255;
@@ -190,7 +212,7 @@ export class AuraIsland {
         if (!this._root.visible) return;
         if (this._hiding) return;
         this._root.remove_all_transitions();
-        const duration = this._config.islandAnimationDuration;
+        const duration = this._theme.motionDuration('island', this._config.islandAnimationDuration);
         if (!duration) { this._root.hide(); return; }
         this._hiding = true;
         this._root.ease({opacity: 0, duration, mode: Clutter.AnimationMode.EASE_OUT_QUAD,

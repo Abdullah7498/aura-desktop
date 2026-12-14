@@ -7,7 +7,7 @@ This report covers repository checks in Codex Cloud and source inspection. It is
 ### Cloud-verified
 
 - `npm test`: 63 tests pass, including configuration/theme/automation validation, lifecycle/module behavior, Focus owner policy, and successful and failed install/uninstall recovery paths.
-- `npm run check`: JavaScript syntax and local ES module import resolution, install/uninstall/rollback/RPM shell syntax, Python benchmark syntax, and strict GSettings schema validation pass.
+- `npm run check`: JavaScript syntax and local ES module import resolution, Aura stylesheet structure, install/uninstall/rollback/RPM shell syntax, Python benchmark syntax, and strict GSettings schema validation pass. Shell CSS rendering is not verified in Cloud.
 - `npm run package`: creates the extension directory and ZIP.
 - Shell source references are checked against cached GNOME Shell 51.1 and Mutter 51.1 source. These checks establish that referenced APIs exist in the target source, not that GJS behavior works in the target session.
 - Security scan: no `eval`, dynamic Function construction, shell execution of search input, or outbound telemetry found. GNOME Control Center launches use a fixed panel allowlist; Flow and theme JSON use schema validation and do not execute imported content.
