@@ -47,7 +47,7 @@ Dock and panel controls are in Preferences. The dock is shown on one selected mo
 
 Read [AGENTS.md](AGENTS.md), the [owner installation guide](docs/OWNER_INSTALL.md), and [local Fedora testing instructions](docs/LOCAL_TESTING.md).
 
-Release checklist, recovery, customization, performance capture, and limitations are in `docs/INSTALLATION.md`, `docs/CUSTOMIZATION.md`, `docs/PERFORMANCE.md`, and `docs/KNOWN_LIMITATIONS.md`. This branch prepares a local `0.1.0-alpha` acceptance build; it does not publish a release.
+Release notes, installation, recovery, customization, performance capture, and limitations are in `docs/RELEASE_NOTES.md`, `docs/INSTALLATION.md`, `docs/RECOVERY.md`, `docs/CUSTOMIZATION.md`, `docs/PERFORMANCE.md`, and `docs/KNOWN_LIMITATIONS.md`. This branch prepares a local `0.1.0-alpha` acceptance build; it does not publish a public release.
 
 The consolidated integration review is in `docs/INTEGRATION_REPORT.md`. The `integration/aura-v0.1-alpha` branch contains the full Task 01–10 history and the Task 11 integration fixes.
 

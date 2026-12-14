@@ -17,7 +17,8 @@ async function files(directory, prefix = '') {
 
 const expected = (await files(root)).sort();
 const listing = spawnSync('unzip', ['-Z1', archive], {encoding: 'utf8'});
-if (listing.error || listing.status !== 0) throw new Error(`Cannot inspect extension ZIP: ${listing.stderr}`);
+if (listing.error) throw new Error('unzip is required to verify the extension ZIP', {cause: listing.error});
+if (listing.status !== 0) throw new Error(`Cannot inspect extension ZIP: ${listing.stderr}`);
 const actual = listing.stdout.split('\n').filter(path => path && !path.endsWith('/'))
     .map(path => {
         if (!path.startsWith(`${uuid}/`)) throw new Error(`Unexpected ZIP path: ${path}`);

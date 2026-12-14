@@ -2,13 +2,13 @@
 
 ## Scope and result
 
-This report covers repository checks in Codex Cloud and source inspection. It is not a Fedora GNOME runtime sign-off. No public release is made from this branch.
+This report covers repository checks in Codex Cloud and source inspection through the final alpha candidate. It is not a Fedora GNOME runtime sign-off. No public release is made from this branch.
 
 ### Cloud-verified
 
-- `npm test`: 63 tests pass, including configuration/theme/automation validation, lifecycle/module behavior, Focus owner policy, and successful and failed install/uninstall recovery paths.
+- `npm run check`: 70 Node tests pass, including configuration/theme/automation validation, lifecycle/module behavior, Focus owner policy, schema/default and release-identity contracts, Mutter 51 maximize method signatures, and successful and failed install/uninstall recovery paths.
 - `npm run check`: JavaScript syntax and local ES module import resolution, Aura stylesheet structure, install/uninstall/rollback/RPM shell syntax, Python benchmark syntax, and strict GSettings schema validation pass. Shell CSS rendering is not verified in Cloud.
-- `npm run package`: creates the extension directory and ZIP.
+- `npm run package`: creates the extension directory and verifies the 47-file ZIP, required files, UUID, and Shell 51 metadata. `unzip -t` and the generated SHA-256 checksum validate the exact Cloud artifact.
 - Shell source references are checked against cached GNOME Shell 51.1 and Mutter 51.1 source. These checks establish that referenced APIs exist in the target source, not that GJS behavior works in the target session.
 - Security scan: no `eval`, dynamic Function construction, shell execution of search input, or outbound telemetry found. GNOME Control Center launches use a fixed panel allowlist; Flow and theme JSON use schema validation and do not execute imported content.
 - Installer failure tests verify previous installation recovery; uninstall tests verify files remain installed when extension disable fails.
@@ -26,6 +26,8 @@ This report covers repository checks in Codex Cloud and source inspection. It is
 - Restored GNOME notification banners when the Focus notification owner is disabled.
 - Guarded stale D-Bus proxy completions, removed a duplicate banner listener, bounded Studio JSON file imports, and rejected symlink trees in installer/rollback staging.
 - Fixed Focus Mode activation from Studio when all Focus-capable visual modules are off.
+- Corrected obsolete Mutter maximize calls to the 51.1 API, rejected incomplete install/rollback packages and symlink targets, and restricted ZIP inputs to expected files.
+- Aligned the private package version with `0.1.0-alpha` and added a safe, separate-user, module-off first-launch guide. The RPM spec retains its conventional `Version: 0.1.0` and alpha `Release` fields.
 
 ### Not verified here
 
