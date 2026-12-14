@@ -4,10 +4,20 @@ import {exportThemeDocument, parseThemeJson} from './theme-config.js';
 
 export function readSettings(settings) {
     return {
-        dockPosition: ['bottom', 'left', 'right'][settings.get_int('dock-position')] ?? 'bottom',
+        dockPosition: ['top', 'bottom', 'left', 'right'][settings.get_int('dock-position')] ?? 'bottom',
+        dockLayout: settings.get_string('dock-layout'),
+        dockMonitor: settings.get_int('dock-monitor'),
         dockIconSize: settings.get_int('dock-icon-size'),
         dockAutohide: settings.get_boolean('dock-autohide'),
+        dockIntelligentHide: settings.get_boolean('dock-intelligent-hide'),
+        dockMagnify: settings.get_boolean('dock-magnify'),
         toggleDockShortcut: settings.get_strv('toggle-dock')[0] ?? '',
+        panelStyle: settings.get_string('panel-style'),
+        panelHeight: settings.get_int('panel-height'),
+        panelMargin: settings.get_int('panel-margin'),
+        panelShowWorkspaces: settings.get_boolean('panel-show-workspaces'),
+        panelShowAppMenu: settings.get_boolean('panel-show-app-menu'),
+        panelComponentOrder: settings.get_strv('panel-component-order'),
     };
 }
 

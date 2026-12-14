@@ -39,15 +39,16 @@ export class ThemeEngine {
         actor.set_style(style);
     }
 
-    styleDock(actor) {
+    styleDock(actor, config = {}) {
         const token = createDesignTokens(this._theme, 'dock');
+        const attached = config.dockLayout === 'attached';
         this.apply(actor, [
             `background-color: ${token.surface}`,
             `color: ${token.foreground}`,
             `border: ${token.border}`,
-            `border-radius: ${token.radius}`,
+            `border-radius: ${attached ? '0' : token.radius}`,
             `box-shadow: ${token.shadow}`,
-            `padding: ${token.spacing}`,
+            `padding: ${attached ? '8px' : token.spacing}`,
             `spacing: ${token.gap}`,
             `font-family: "${token.fontFamily}"`,
             `font-size: ${token.fontSize}`,
@@ -65,19 +66,30 @@ export class ThemeEngine {
         ].join(';'));
     }
 
-    stylePanel(actor) {
+    styleRunningIndicator(actor) {
+        const token = createDesignTokens(this._theme, 'dock');
+        this.apply(actor, `background-color: ${token.accent}; border-radius: 50%;`);
+    }
+
+    stylePanel(actor, config = {}) {
         const token = createDesignTokens(this._theme, 'panel');
+        const floating = config.panelStyle !== 'attached';
+        const margin = floating ? config.panelMargin ?? 8 : 0;
         this.apply(actor, [
             `background-color: ${token.surface}`,
             `color: ${token.foreground}`,
             `border-bottom: ${token.border}`,
-            `border-radius: ${token.radius}`,
+            `border-radius: ${floating ? token.radius : '0'}`,
             `box-shadow: ${token.shadow}`,
             `font-family: "${token.fontFamily}"`,
             `font-size: ${token.fontSize}`,
             `font-weight: ${token.fontWeight}`,
             `padding-left: ${token.spacing}`,
             `padding-right: ${token.spacing}`,
+            `height: ${config.panelHeight ?? 36}px`,
+            `margin-left: ${margin}px`,
+            `margin-right: ${margin}px`,
+            `margin-top: ${margin}px`,
         ].join(';'));
     }
 

@@ -4,6 +4,9 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import St from 'gi://St';
 
 /**
  * GNOME Shell 51 integration seam. Keep Shell UI imports and version-sensitive
@@ -29,6 +32,84 @@ export function addChrome(lifecycle, actor, options = {}) {
 
 export function primaryMonitor() {
     return Main.layoutManager.primaryMonitor;
+}
+
+export function monitorAt(index) {
+    const monitors = Main.layoutManager.monitors;
+    if (index >= 0 && index < monitors.length)
+        return monitors[index];
+    return Main.layoutManager.primaryMonitor;
+}
+
+export function activateApp(app) {
+    const window = app.get_windows()[0];
+    if (window)
+        app.activate_window(window, global.get_current_time());
+    else
+        app.activate();
+}
+
+export function favorites() {
+    return AppFavorites.getAppFavorites();
+}
+
+export function createAppContextMenu(button, app, actions) {
+    const menu = new PopupMenu.PopupMenu(button, 0.5, St.Side.TOP);
+    Main.uiGroup.add_child(menu.actor);
+    menu.actor.hide();
+    const addItem = (label, callback) => {
+        const item = new PopupMenu.PopupBaseMenuItem();
+        item.add_child(new St.Label({text: label, x_expand: true}));
+        item.connect('activate', () => {
+            menu.close();
+            callback();
+        });
+        menu.addMenuItem(item);
+    };
+    addItem(`Open ${app.get_name()}`, actions.activate);
+    addItem('Launch New Window', actions.launch);
+    addItem(actions.isFavorite ? 'Unpin from Dock' : 'Pin to Dock', actions.toggleFavorite);
+    if (app.get_windows().length > 0)
+        addItem('Quit', () => app.request_quit());
+    return menu;
+}
+
+export function addPanelIndicator(lifecycle, role, indicator, position, box = 'left') {
+    Main.panel.addToStatusArea(role, indicator, position, box);
+    lifecycle.add(() => indicator.destroy());
+    return indicator;
+}
+
+export function panelButton(name) {
+    return new PanelMenu.Button(0, name, false);
+}
+
+export function addPanelMenuItem(indicator, label, callback) {
+    const item = new PopupMenu.PopupBaseMenuItem();
+    item.add_child(new St.Label({text: label, x_expand: true}));
+    item.connect('activate', callback);
+    indicator.menu.addMenuItem(item);
+    return item;
+}
+
+export function connectWorkspaceChanges(lifecycle, callback) {
+    const manager = global.workspace_manager;
+    lifecycle.connect(manager, 'active-workspace-changed', callback);
+    lifecycle.connect(manager, 'notify::n-workspaces', callback);
+}
+
+export function showApplications() {
+    Main.overview.showApps();
+}
+
+export function workspaceState() {
+    const manager = global.workspace_manager;
+    return {index: manager.get_active_workspace_index() + 1, count: manager.get_n_workspaces(), manager};
+}
+
+export function activateWorkspace(index) {
+    const manager = global.workspace_manager;
+    manager.get_workspace_by_index(index)?.activate(global.get_current_time());
 }
 
 export function connectMonitorChanges(lifecycle, callback) {

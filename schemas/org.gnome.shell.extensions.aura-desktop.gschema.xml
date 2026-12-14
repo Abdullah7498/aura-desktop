@@ -1,13 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="org.gnome.shell.extensions.aura-desktop" path="/org/gnome/shell/extensions/aura-desktop/">
-    <key name="dock-position" type="i"><default>0</default><range min="0" max="2"/><summary>Dock position</summary></key>
+    <key name="dock-position" type="i"><default>1</default><range min="0" max="3"/><summary>Dock position: top, bottom, left, or right</summary></key>
+    <key name="dock-layout" type="s"><default>'floating'</default><choices><choice value='floating'/><choice value='attached'/></choices><summary>Dock layout</summary></key>
+    <key name="dock-monitor" type="i"><default>-1</default><range min="-1" max="7"/><summary>Dock monitor, or primary monitor when -1</summary></key>
     <key name="dock-icon-size" type="i"><default>56</default><range min="36" max="88"/><summary>Dock icon size in pixels</summary></key>
     <key name="dock-autohide" type="b"><default>true</default><summary>Automatically hide the dock</summary></key>
+    <key name="dock-intelligent-hide" type="b"><default>false</default><summary>Hide the dock when a focused window overlaps it</summary></key>
+    <key name="dock-magnify" type="b"><default>false</default><summary>Magnify hovered dock icons</summary></key>
     <key name="toggle-dock" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;d']</default><summary>Toggle Aura dock visibility</summary></key>
     <key name="theme-preset" type="s"><default>'signature'</default><summary>Aura Signature preset</summary></key>
     <key name="theme-appearance" type="s"><default>'system'</default><summary>Theme light or dark appearance</summary></key>
     <key name="adaptive-accent" type="b"><default>false</default><summary>Extract an accent from the current wallpaper</summary></key>
     <key name="theme-json" type="s"><default>''</default><summary>Validated Aura theme document overrides</summary></key>
+    <key name="panel-style" type="s"><default>'floating'</default><choices><choice value='floating'/><choice value='attached'/></choices><summary>Panel appearance</summary></key>
+    <key name="panel-height" type="i"><default>36</default><range min="28" max="64"/><summary>Panel height</summary></key>
+    <key name="panel-margin" type="i"><default>8</default><range min="0" max="48"/><summary>Floating panel margin</summary></key>
+    <key name="panel-show-workspaces" type="b"><default>true</default><summary>Show Aura workspace indicator</summary></key>
+    <key name="panel-show-app-menu" type="b"><default>true</default><summary>Show Aura applications button</summary></key>
+    <key name="panel-component-order" type="as"><default>['workspaces', 'applications']</default><summary>Order of Aura-owned panel components</summary></key>
   </schema>
 </schemalist>

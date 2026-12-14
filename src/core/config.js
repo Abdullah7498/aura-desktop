@@ -1,8 +1,18 @@
 export const DEFAULTS = Object.freeze({
     dockPosition: 'bottom',
+    dockLayout: 'floating',
+    dockMonitor: -1,
     dockIconSize: 56,
     dockAutohide: true,
+    dockIntelligentHide: false,
+    dockMagnify: false,
     toggleDockShortcut: '<Super><Shift>d',
+    panelStyle: 'floating',
+    panelHeight: 36,
+    panelMargin: 8,
+    panelShowWorkspaces: true,
+    panelShowAppMenu: true,
+    panelComponentOrder: ['workspaces', 'applications'],
 });
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -10,12 +20,30 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 export function validateConfig(input) {
     const errors = [];
     const value = {...DEFAULTS, ...input};
-    if (!['bottom', 'left', 'right'].includes(value.dockPosition))
-        errors.push('dockPosition must be bottom, left, or right');
+    if (!['top', 'bottom', 'left', 'right'].includes(value.dockPosition))
+        errors.push('dockPosition must be top, bottom, left, or right');
+    if (!['floating', 'attached'].includes(value.dockLayout))
+        errors.push('dockLayout must be floating or attached');
+    if (!Number.isInteger(value.dockMonitor) || value.dockMonitor < -1 || value.dockMonitor > 7)
+        errors.push('dockMonitor must be -1 (primary) or a monitor index from 0 to 7');
     if (!Number.isInteger(value.dockIconSize) || value.dockIconSize < 36 || value.dockIconSize > 88)
         errors.push('dockIconSize must be an integer from 36 to 88');
     if (typeof value.dockAutohide !== 'boolean')
         errors.push('dockAutohide must be a boolean');
+    if (typeof value.dockIntelligentHide !== 'boolean' || typeof value.dockMagnify !== 'boolean')
+        errors.push('dockIntelligentHide and dockMagnify must be booleans');
+    if (!['floating', 'attached'].includes(value.panelStyle))
+        errors.push('panelStyle must be floating or attached');
+    if (!Number.isInteger(value.panelHeight) || value.panelHeight < 28 || value.panelHeight > 64)
+        errors.push('panelHeight must be an integer from 28 to 64');
+    if (!Number.isInteger(value.panelMargin) || value.panelMargin < 0 || value.panelMargin > 48)
+        errors.push('panelMargin must be an integer from 0 to 48');
+    if (typeof value.panelShowWorkspaces !== 'boolean' || typeof value.panelShowAppMenu !== 'boolean')
+        errors.push('panel component visibility values must be booleans');
+    if (!Array.isArray(value.panelComponentOrder) || value.panelComponentOrder.length !== 2 ||
+        new Set(value.panelComponentOrder).size !== 2 ||
+        value.panelComponentOrder.some(item => !['workspaces', 'applications'].includes(item)))
+        errors.push('panelComponentOrder must order workspaces and applications exactly once');
     if (typeof value.toggleDockShortcut !== 'string' ||
         !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value.toggleDockShortcut))
         errors.push('toggleDockShortcut must be a valid accelerator string');

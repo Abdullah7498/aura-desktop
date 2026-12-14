@@ -12,6 +12,20 @@ test('accepts boundary dock sizes', () => {
     }
 });
 
+test('accepts all supported dock and panel layout options', () => {
+    const result = validateConfig({dockPosition: 'top', dockLayout: 'attached', dockMonitor: 2,
+        dockIntelligentHide: true, dockMagnify: true, panelStyle: 'attached', panelHeight: 64,
+        panelMargin: 0, panelComponentOrder: ['applications', 'workspaces']});
+    assert.equal(result.valid, true, result.errors.join('; '));
+});
+
+test('rejects invalid monitor, dimension, and component ordering values', () => {
+    const result = validateConfig({dockMonitor: 8, dockLayout: 'glassy', panelHeight: 100,
+        panelMargin: -1, panelComponentOrder: ['workspaces', 'workspaces']});
+    assert.equal(result.valid, false);
+    assert.equal(result.errors.length, 5);
+});
+
 test('reports every invalid configurable value', () => {
     const result = validateConfig({dockPosition: 'center', dockIconSize: 20,
         dockAutohide: 'yes', toggleDockShortcut: 'malformed shortcut'});

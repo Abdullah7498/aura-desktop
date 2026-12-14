@@ -117,10 +117,26 @@ export default class AuraPreferences extends ExtensionPreferences {
         });
 
         const positionModel = new Gtk.StringList();
-        ['Bottom', 'Left', 'Right'].forEach(value => positionModel.append(value));
+        ['Top', 'Bottom', 'Left', 'Right'].forEach(value => positionModel.append(value));
         const positionRow = new Adw.ComboRow({title: 'Dock position', model: positionModel});
         settings.bind('dock-position', positionRow, 'selected', 0);
         layoutGroup.add(positionRow);
+
+        const dockLayoutValues = ['floating', 'attached'];
+        const dockLayoutModel = new Gtk.StringList();
+        ['Floating', 'Attached'].forEach(value => dockLayoutModel.append(value));
+        const dockLayoutRow = new Adw.ComboRow({title: 'Dock layout', model: dockLayoutModel});
+        dockLayoutRow.selected = Math.max(0, dockLayoutValues.indexOf(settings.get_string('dock-layout')));
+        dockLayoutRow.connect('notify::selected', () => {
+            const value = dockLayoutValues[dockLayoutRow.selected];
+            if (value) settings.set_string('dock-layout', value);
+        });
+        layoutGroup.add(dockLayoutRow);
+
+        const monitor = new Adw.SpinRow({title: 'Dock monitor', subtitle: '-1 selects the primary monitor',
+            adjustment: new Gtk.Adjustment({lower: -1, upper: 7, step_increment: 1, page_increment: 1})});
+        settings.bind('dock-monitor', monitor, 'value', 0);
+        layoutGroup.add(monitor);
 
         const dockSize = new Adw.SpinRow({title: 'Dock size', subtitle: 'Button size in pixels',
             adjustment: new Gtk.Adjustment({lower: 36, upper: 88, step_increment: 2, page_increment: 8})});
@@ -130,6 +146,14 @@ export default class AuraPreferences extends ExtensionPreferences {
         const autoHide = new Adw.SwitchRow({title: 'Autohide dock'});
         settings.bind('dock-autohide', autoHide, 'active', 0);
         layoutGroup.add(autoHide);
+
+        const intelligentHide = new Adw.SwitchRow({title: 'Intelligent hide', subtitle: 'Hide while a focused window overlaps the dock edge'});
+        settings.bind('dock-intelligent-hide', intelligentHide, 'active', 0);
+        layoutGroup.add(intelligentHide);
+
+        const magnify = new Adw.SwitchRow({title: 'Icon magnification', subtitle: 'Enlarge the hovered icon'});
+        settings.bind('dock-magnify', magnify, 'active', 0);
+        layoutGroup.add(magnify);
 
         const shortcut = new Adw.EntryRow({title: 'Dock visibility shortcut'});
         shortcut.set_text(settings.get_strv('toggle-dock')[0] ?? '');
@@ -144,9 +168,52 @@ export default class AuraPreferences extends ExtensionPreferences {
         });
         layoutGroup.add(shortcut);
 
+        const panelGroup = new Adw.PreferencesGroup({title: 'Aura Panel', description: 'The native GNOME top panel and system status menu remain in place.'});
+        const panelStyleValues = ['floating', 'attached'];
+        const panelStyleModel = new Gtk.StringList();
+        ['Floating', 'Attached'].forEach(value => panelStyleModel.append(value));
+        const panelStyleRow = new Adw.ComboRow({title: 'Panel style', model: panelStyleModel});
+        panelStyleRow.selected = Math.max(0, panelStyleValues.indexOf(settings.get_string('panel-style')));
+        panelStyleRow.connect('notify::selected', () => {
+            const value = panelStyleValues[panelStyleRow.selected];
+            if (value) settings.set_string('panel-style', value);
+        });
+        panelGroup.add(panelStyleRow);
+
+        const panelHeight = new Adw.SpinRow({title: 'Panel height', subtitle: 'Pixels',
+            adjustment: new Gtk.Adjustment({lower: 28, upper: 64, step_increment: 1, page_increment: 4})});
+        settings.bind('panel-height', panelHeight, 'value', 0);
+        panelGroup.add(panelHeight);
+
+        const panelMargin = new Adw.SpinRow({title: 'Floating panel margin', subtitle: 'Pixels from the top and sides',
+            adjustment: new Gtk.Adjustment({lower: 0, upper: 48, step_increment: 1, page_increment: 4})});
+        settings.bind('panel-margin', panelMargin, 'value', 0);
+        panelGroup.add(panelMargin);
+
+        const workspaceIndicator = new Adw.SwitchRow({title: 'Workspace indicator'});
+        settings.bind('panel-show-workspaces', workspaceIndicator, 'active', 0);
+        panelGroup.add(workspaceIndicator);
+
+        const appMenu = new Adw.SwitchRow({title: 'Applications button', subtitle: 'Opens GNOME Overview'});
+        settings.bind('panel-show-app-menu', appMenu, 'active', 0);
+        panelGroup.add(appMenu);
+
+        const componentOrder = ['workspaces', 'applications'];
+        const orderModel = new Gtk.StringList();
+        ['Workspaces first', 'Applications first'].forEach(value => orderModel.append(value));
+        const orderRow = new Adw.ComboRow({title: 'Aura component order', model: orderModel});
+        const orderFromSettings = settings.get_strv('panel-component-order');
+        orderRow.selected = orderFromSettings[0] === 'applications' ? 1 : 0;
+        orderRow.connect('notify::selected', () => {
+            const first = componentOrder[orderRow.selected];
+            if (first) settings.set_strv('panel-component-order', [first, ...componentOrder.filter(item => item !== first)]);
+        });
+        panelGroup.add(orderRow);
+
         page.add(themeGroup);
         page.add(jsonGroup);
         page.add(layoutGroup);
+        page.add(panelGroup);
         window.add(page);
     }
 }
