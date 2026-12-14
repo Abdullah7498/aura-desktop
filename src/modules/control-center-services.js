@@ -50,7 +50,6 @@ export class ControlCenterServices {
             [settings, 'changed::performance-profile', 'performance'],
         ]) lifecycle.connect(object, signal, () => this._onChange(control));
         lifecycle.connect(settings, 'changed::control-center-focus-mode', () => this._onChange('focus'));
-        lifecycle.connect(this.notifications, 'changed::show-banners', () => this._onChange('do-not-disturb'));
 
         this._watchNetwork(lifecycle);
         this._watchBluetooth(lifecycle);
@@ -256,6 +255,7 @@ export class ControlCenterServices {
             this._cancellable, (source, result) => {
                 try {
                     const proxy = Gio.DBusProxy.new_for_bus_finish(result);
+                    if (this._disposed || this._cancellable.is_cancelled()) return;
                     if (this._mediaName !== requestedName) {
                         this._connectingMedia = null;
                         this._connectMedia(lifecycle);
@@ -267,6 +267,7 @@ export class ControlCenterServices {
                     this._mediaProxySignal = signal;
                     this._onChange('media');
                 } catch (_) {
+                    if (this._disposed || this._cancellable.is_cancelled()) return;
                     if (this._mediaName !== requestedName) {
                         this._connectingMedia = null;
                         this._connectMedia(lifecycle);

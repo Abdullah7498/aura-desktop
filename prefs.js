@@ -111,6 +111,17 @@ function chooseJsonFile(window, action, title, acceptLabel, callback) {
     chooser.show();
 }
 
+function readLocalJson(file, maxBytes) {
+    if (!file?.is_native()) throw new TypeError('Select a local JSON file.');
+    const info = file.query_info('standard::size,standard::type', Gio.FileQueryInfoFlags.NONE, null);
+    if (info.get_file_type() !== Gio.FileType.REGULAR || info.get_size() > maxBytes)
+        throw new TypeError(`JSON must be a regular file no larger than ${maxBytes} bytes.`);
+    const [, bytes] = file.load_contents(null);
+    if (bytes.length > maxBytes)
+        throw new TypeError(`JSON must be no larger than ${maxBytes} bytes.`);
+    return new TextDecoder().decode(bytes);
+}
+
 function makeActionRow(group, title, subtitle = '') {
     const row = new Adw.ActionRow({title, subtitle});
     group.add(row);
@@ -1014,8 +1025,7 @@ export default class AuraPreferences extends ExtensionPreferences {
         const ioRow = new Adw.ActionRow({title: 'Transfer workspace profiles'});
         ioRow.add_suffix(importSpaces); ioRow.add_suffix(exportSpaces); ioGroup.add(ioRow);
         importSpaces.connect('clicked', () => chooseJsonFile(window, Gtk.FileChooserAction.OPEN, 'Import Aura Spaces profiles', 'Import', file => runSafely(() => {
-            const [, bytes] = file.load_contents(null);
-            const imported = new TextDecoder().decode(bytes);
+            const imported = readLocalJson(file, 32768);
             const parsed = validateSpacesDocument(imported);
             if (!parsed.valid) throw new TypeError(parsed.errors.join('; '));
             const active = parsed.value.profiles[0].name;
@@ -1160,7 +1170,8 @@ export default class AuraPreferences extends ExtensionPreferences {
             transfer.add_suffix(importButton); transfer.add_suffix(exportButton); group.add(transfer);
             importButton.connect('clicked', () => chooseJsonFile(window, Gtk.FileChooserAction.OPEN, `Import ${title}`, 'Import', file =>
                 runSafely(() => {
-                    const [, bytes] = file.load_contents(null); const text = new TextDecoder().decode(bytes);
+                    const limits = {'canvas-layout': 8192, 'context-rules': 16384, 'edge-config': 8192, 'flow-rules': 16384};
+                    const text = readLocalJson(file, limits[key]);
                     const result = validator(text); if (!result.valid) throw new TypeError(result.errors.join('; '));
                     history.apply({[key]: text}); editor.buffer.text = text;
                 }, status.innovations, `${title} imported.`)));

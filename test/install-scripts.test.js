@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {access, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {access, mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -32,6 +32,11 @@ test('user installation, replacement backup, uninstall, and rollback are reversi
         const target = join(data, 'gnome-shell', 'extensions', uuid);
         run('scripts/install.sh', [source]);
         assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'new version');
+        await symlink('/etc/passwd', join(source, 'external-link'));
+        const unsafeInstall = spawnSync('bash', ['scripts/install.sh', source], {env, encoding: 'utf8'});
+        assert.notEqual(unsafeInstall.status, 0);
+        assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'new version');
+        await rm(join(source, 'external-link'));
         await writeFile(join(fakeBin, 'gnome-extensions'), '#!/bin/sh\nexit 1\n', {mode: 0o755});
         const blockedUninstall = spawnSync('bash', ['scripts/uninstall.sh'], {env, encoding: 'utf8'});
         assert.notEqual(blockedUninstall.status, 0);
@@ -66,4 +71,8 @@ test('user installation, replacement backup, uninstall, and rollback are reversi
         assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'previous version',
             'failed rollback restores the installation it displaced');
         assert.equal(await readFile(join(uninstalledBackup, 'extension.js'), 'utf8'), 'new version');
+        await symlink('/etc/passwd', join(uninstalledBackup, 'external-link'));
+        const unsafeRollback = spawnSync('bash', ['scripts/rollback.sh', uninstalledBackup], {env, encoding: 'utf8'});
+        assert.notEqual(unsafeRollback.status, 0);
+        assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'previous version');
     });

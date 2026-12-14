@@ -6,7 +6,7 @@ This report covers repository checks in Codex Cloud and source inspection. It is
 
 ### Cloud-verified
 
-- `npm test`: 62 tests pass, including configuration/theme/automation validation, lifecycle/module behavior, selective refresh policy, and successful and failed install/uninstall recovery paths.
+- `npm test`: 63 tests pass, including configuration/theme/automation validation, lifecycle/module behavior, Focus owner policy, and successful and failed install/uninstall recovery paths.
 - `npm run check`: JavaScript syntax and local ES module import resolution, install/uninstall/rollback/RPM shell syntax, Python benchmark syntax, and strict GSettings schema validation pass.
 - `npm run package`: creates the extension directory and ZIP.
 - Shell source references are checked against cached GNOME Shell 51.1 and Mutter 51.1 source. These checks establish that referenced APIs exist in the target source, not that GJS behavior works in the target session.
@@ -24,6 +24,8 @@ This report covers repository checks in Codex Cloud and source inspection. It is
 - Made failed installation replacement restore its prior directory; made uninstallation stop safely when extension disable fails.
 - Avoided rebuilding every module for module-owned live setting changes and Aura Safe snapshot writes, while retaining configuration validation and recovery for external edits.
 - Restored GNOME notification banners when the Focus notification owner is disabled.
+- Guarded stale D-Bus proxy completions, removed a duplicate banner listener, bounded Studio JSON file imports, and rejected symlink trees in installer/rollback staging.
+- Fixed Focus Mode activation from Studio when all Focus-capable visual modules are off.
 
 ### Not verified here
 
