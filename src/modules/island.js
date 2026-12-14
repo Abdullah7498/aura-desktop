@@ -29,8 +29,8 @@ export class AuraIsland {
         this._root.add_child(this._content);
         this._theme.styleIsland(this._root, config);
         this._root.opacity = 0;
-        Shell51.addChrome(lifecycle, this._root, {affectsStruts: false});
         lifecycle.add(() => this._root.destroy());
+        Shell51.addChrome(lifecycle, this._root, {affectsStruts: false});
         Shell51.addKeybinding(lifecycle, settings, 'toggle-island', () => this._toggleExpanded());
         this._root.connect('button-press-event', (_actor, event) => {
             if (event.get_source() !== this._root) return Clutter.EVENT_PROPAGATE;
