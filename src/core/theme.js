@@ -1,0 +1,103 @@
+import {colorToRgba} from './config.js';
+
+const SHADOW_CSS = Object.freeze({
+    none: 'none',
+    subtle: '0 4px 18px rgba(0, 0, 0, 0.14)',
+    medium: '0 8px 26px rgba(0, 0, 0, 0.2)',
+});
+
+export function createDesignTokens(theme, component = 'dock') {
+    const value = theme.components[component];
+    return Object.freeze({
+        accent: value.accentColor,
+        accentTint: colorToRgba(value.accentColor, 0.12),
+        foreground: value.foregroundColor,
+        surface: value.surface,
+        border: value.border,
+        radius: `${value.cornerRadius}px`,
+        shadow: SHADOW_CSS[value.shadow],
+        fontFamily: value.fontFamily,
+        fontSize: `${value.fontSize}px`,
+        fontWeight: value.fontWeight,
+        spacing: `${value.spacing}px`,
+        gap: `${value.gap}px`,
+        iconSize: value.iconSize,
+        animationDuration: value.animationDuration,
+    });
+}
+
+/** Applies validated tokens inline and restores exact pre-existing styles. */
+export class ThemeEngine {
+    constructor(theme) {
+        this._theme = theme;
+        this._originalStyles = new Map();
+    }
+
+    apply(actor, style) {
+        if (!this._originalStyles.has(actor))
+            this._originalStyles.set(actor, actor.get_style() ?? '');
+        actor.set_style(style);
+    }
+
+    styleDock(actor) {
+        const token = createDesignTokens(this._theme, 'dock');
+        this.apply(actor, [
+            `background-color: ${token.surface}`,
+            `color: ${token.foreground}`,
+            `border: ${token.border}`,
+            `border-radius: ${token.radius}`,
+            `box-shadow: ${token.shadow}`,
+            `padding: ${token.spacing}`,
+            `spacing: ${token.gap}`,
+            `font-family: "${token.fontFamily}"`,
+            `font-size: ${token.fontSize}`,
+            `font-weight: ${token.fontWeight}`,
+        ].join(';'));
+    }
+
+    styleButton(actor, dockIconSize) {
+        const token = createDesignTokens(this._theme, 'dock');
+        this.apply(actor, [
+            `width: ${dockIconSize}px`,
+            `height: ${dockIconSize}px`,
+            `border-radius: ${token.radius}`,
+            `background-color: ${token.accentTint}`,
+        ].join(';'));
+    }
+
+    stylePanel(actor) {
+        const token = createDesignTokens(this._theme, 'panel');
+        this.apply(actor, [
+            `background-color: ${token.surface}`,
+            `color: ${token.foreground}`,
+            `border-bottom: ${token.border}`,
+            `border-radius: ${token.radius}`,
+            `box-shadow: ${token.shadow}`,
+            `font-family: "${token.fontFamily}"`,
+            `font-size: ${token.fontSize}`,
+            `font-weight: ${token.fontWeight}`,
+            `padding-left: ${token.spacing}`,
+            `padding-right: ${token.spacing}`,
+        ].join(';'));
+    }
+
+    iconSize(component = 'dock') {
+        return this._theme.components[component].iconSize;
+    }
+
+    animationDuration(component = 'dock') {
+        return this._theme.components[component].animationDuration;
+    }
+
+    reset(actor) {
+        if (!this._originalStyles.has(actor))
+            return;
+        try { actor.set_style(this._originalStyles.get(actor)); } catch (_) { /* Actor already destroyed. */ }
+        this._originalStyles.delete(actor);
+    }
+
+    clear() {
+        for (const actor of this._originalStyles.keys())
+            this.reset(actor);
+    }
+}

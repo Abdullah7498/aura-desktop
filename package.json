@@ -1,0 +1,11 @@
+{
+  "name": "aura-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "npm test && node scripts/check-syntax.mjs && glib-compile-schemas --strict --dry-run schemas",
+    "package": "node scripts/package.mjs"
+  }
+}

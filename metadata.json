@@ -1,0 +1,9 @@
+{
+  "uuid": "aura-desktop@auradesktop.local",
+  "name": "Aura Desktop",
+  "description": "A customizable, modular GNOME Shell desktop experience.",
+  "version": 1,
+  "shell-version": ["51"],
+  "settings-schema": "org.gnome.shell.extensions.aura-desktop",
+  "gettext-domain": "aura-desktop"
+}

@@ -1,0 +1,110 @@
+import {Lifecycle} from './lifecycle.js';
+import {ThemeEngine} from './theme.js';
+import {readThemeDocument, validatedSettings} from './settings.js';
+import {resolveTheme} from './theme-config.js';
+import {ModuleManager} from './module-manager.js';
+import {reportAuraError} from './errors.js';
+import {FloatingDock} from '../modules/dock.js';
+import {AuraPanel} from '../modules/panel.js';
+import {AdaptiveAccent} from './adaptive-accent.js';
+import * as Shell51 from '../compat/shell51.js';
+
+export class AuraRuntime {
+    constructor(extension) {
+        this._extension = extension;
+        this._lifecycle = null;
+    }
+
+    enable() {
+        const settings = this._extension.getSettings();
+        this._interfaceSettings = Shell51.desktopInterfaceSettings();
+        this._adaptiveAccent = null;
+        try {
+            const config = this._readConfiguration(settings);
+            this._start(settings, config);
+        } catch (error) {
+            reportAuraError(error, {module: 'configuration', phase: 'validate'});
+            this._interfaceSettings = null;
+        }
+    }
+
+    _readConfiguration(settings) {
+        const layout = validatedSettings(settings);
+        const document = readThemeDocument(settings);
+        if (!document.adaptiveAccent)
+            this._adaptiveAccent = null;
+        const theme = resolveTheme(document, {
+            systemScheme: Shell51.systemColorScheme(this._interfaceSettings),
+            reducedMotion: Shell51.reducedMotion(this._interfaceSettings),
+            adaptiveAccent: this._adaptiveAccent,
+        });
+        return {layout, document, theme};
+    }
+
+    _start(settings, {layout, document, theme: resolvedTheme}) {
+        const lifecycle = new Lifecycle({onError: reportAuraError});
+        const theme = new ThemeEngine(resolvedTheme);
+        lifecycle.add(() => theme.clear());
+        const modules = new ModuleManager(lifecycle);
+        this._lifecycle = lifecycle;
+        this._settings = settings;
+        this._theme = theme;
+        this._modules = modules;
+        modules.register('panel', scope => new AuraPanel(scope, layout, theme));
+        modules.register('dock', scope => new FloatingDock(scope, theme, layout, settings));
+        if (document.adaptiveAccent) {
+            modules.register('adaptive-colors', scope => {
+                this._adaptiveProvider = new AdaptiveAccent(scope, this._interfaceSettings, accent => {
+                    if (accent === this._adaptiveAccent)
+                        return;
+                    this._adaptiveAccent = accent;
+                    this._refresh();
+                }, document.appearance);
+                return this._adaptiveProvider;
+            });
+        }
+        modules.startAll();
+        lifecycle.connect(settings, 'changed', () => this._refresh());
+        lifecycle.connect(this._interfaceSettings, 'changed::color-scheme', () => this._refresh());
+        lifecycle.connect(this._interfaceSettings, 'changed::enable-animations', () => this._refresh());
+        this._adaptiveProvider?.refresh();
+    }
+
+    _refresh() {
+        let config;
+        try {
+            config = this._readConfiguration(this._settings);
+        } catch (error) {
+            reportAuraError(error, {module: 'configuration', phase: 'validate'});
+            return;
+        }
+        const settings = this._settings;
+        this.disable({preserveAdaptive: true});
+        this._start(settings, config);
+    }
+
+    disable({preserveAdaptive = false} = {}) {
+        if (!this._lifecycle) {
+            if (!preserveAdaptive) {
+                this._adaptiveAccent = null;
+                this._interfaceSettings = null;
+            }
+            return;
+        }
+        const lifecycle = this._lifecycle;
+        this._lifecycle = null;
+        try { lifecycle.dispose(); } catch (error) {
+            reportAuraError(error, {module: 'runtime', phase: 'disable'});
+        } finally {
+            this._theme?.clear();
+            this._modules = null;
+            this._theme = null;
+            this._settings = null;
+            this._adaptiveProvider = null;
+            if (!preserveAdaptive) {
+                this._adaptiveAccent = null;
+                this._interfaceSettings = null;
+            }
+        }
+    }
+}

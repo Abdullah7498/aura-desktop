@@ -1,1 +1,38 @@
 # Aura Desktop
+
+**Aura Desktop** — *Elegance without limits.*
+
+Aura Desktop is a modular native GNOME Shell extension with UUID `aura-desktop@auradesktop.local`. Its deployment target is Fedora 45 Workstation with GNOME Shell 51.1, GJS 1.90.2, GTK4, and Libadwaita. Codex Cloud is used for development and automated checks only; cloud results do not establish compatibility or performance on the target workstation.
+
+Lite mode targets under 30 MB of additional idle RAM and near-zero additional idle CPU. These are design targets; no target-device measurements have been made.
+
+## First milestone
+
+- A modular ES-module Shell entry point with a reversible resource lifecycle.
+- Seven Aura Signature visual presets with light/dark appearances and independent layout settings.
+- A validated declarative theme JSON import/export editor, component-specific tokens, wallpaper accent sampling, and reduced-motion support.
+- Original geometric SVG identity and utility icons; no proprietary Apple artwork or branding.
+- A floating dock showing favorite and running apps, with bottom/left/right placement, icon sizing, and edge-triggered autohide.
+- A configurable appearance for the existing GNOME top panel.
+- GTK4/Libadwaita preferences and settings schema.
+- Pure configuration validation and lifecycle unit tests.
+- Per-user install, reversible uninstall, rollback, and local visual testing instructions.
+- GNOME Shell 51 compatibility adapters, per-module fault isolation, and centralized cleanup for signals, timers, actors, and keybindings.
+
+Dynamic Island, Control Center, Command Palette, widgets, smart window management, workspace profiles, Focus Mode, visual layout editing, and context-aware automation are later milestones, not implemented features. Wallpaper accent extraction is implemented as an opt-in adaptive color feature.
+
+## Development
+
+Read [AGENTS.md](AGENTS.md) and [local Fedora testing instructions](docs/LOCAL_TESTING.md).
+
+```sh
+npm test
+npm run check
+npm run package
+```
+
+`npm run check` requires `glib-compile-schemas`. Install the packaged directory with `scripts/install.sh dist/aura-desktop@auradesktop.local`. The installer saves any replaced version to a timestamped backup. Use `scripts/uninstall.sh` for reversible removal and `scripts/rollback.sh BACKUP_DIR` to restore a backup. Changes are not installed automatically.
+
+## GNOME Shell API reference
+
+The Shell module integration was checked against upstream GNOME Shell **51.1**, tag commit [`33da068`](https://github.com/GNOME/gnome-shell/tree/33da06854e229c256afd5872fedd83c28cbfa176), including `js/ui/main.js`, `js/ui/layout.js`, `js/ui/panel.js`, `js/extensions/extension.js`, `js/extensions/prefs.js`, and `js/ui/windowManager.js`. The Cloud host does not include GNOME Shell or GJS; native runtime and visual behavior still require testing on Fedora 45.
