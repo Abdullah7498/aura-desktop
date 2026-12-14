@@ -27,6 +27,21 @@ scripts/install.sh dist/aura-desktop@auradesktop.local
 
 The install script only writes to `~/.local/share/gnome-shell/extensions/` and puts any previous Aura installation in `~/.local/share/gnome-shell/aura-desktop-backups/`. It does not use `sudo` or change system files.
 
+## Cautious first launch
+
+Use a separate GNOME test user so its GSettings and other extensions do not affect your daily account. After installing, select Lite and start with optional modules off:
+
+```sh
+schema_dir="$HOME/.local/share/gnome-shell/extensions/aura-desktop@auradesktop.local/schemas"
+schema=org.gnome.shell.extensions.aura-desktop
+gsettings --schemadir "$schema_dir" set "$schema" performance-profile lite
+for key in island-enabled control-center-enabled command-enabled widgets-enabled snap-enabled spaces-enabled canvas-enabled context-enabled focus-enabled edge-enabled flow-enabled morph-enabled; do
+    gsettings --schemadir "$schema_dir" set "$schema" "$key" false
+done
+```
+
+Enable Aura, confirm the native panel still responds, and inspect the journal. Then turn on one optional module at a time through Studio and follow the checklist. Keep a terminal open with the disable command below. Existing GSettings values persist through install/uninstall/rollback; the scripts do not reset them.
+
 Enable and inspect the extension:
 
 ```sh
@@ -68,6 +83,7 @@ gnome-extensions disable aura-desktop@auradesktop.local
 22. In Innovations, enable Canvas and open it with Super+Shift+C; reorder components with keyboard accessible controls and confirm it persists. Configure Context rules, first with automatic switching off and then on, and check only matching application/workspace contexts select an existing Spaces profile.
 23. Enable Focus, use its configurable shortcut to begin/end a session, test timer expiry, notification banner restoration, and optional widget hiding. Test Edge by hovering either configured edge and by using its shortcut; confirm only configured desktop apps launch and other regions of the desktop remain unaffected.
     Also disable Aura while Focus is active and verify GNOME's prior banner preference returns. Re-enable Aura and confirm Focus behavior is coherent.
+    With Command, Control Center and Focus modules all disabled, turn Focus Mode on in Studio. Confirm banners are suppressed; turn it off and confirm the original banner preference returns.
 24. Import safe Flow JSON with each supported trigger/action, test profile/focus/theme changes, and confirm unsupported action names, commands, unknown fields, and malformed JSON are rejected. Enable Morph, switch built-in themes with GNOME animation enabled, then repeat with reduced motion enabled. Enable Safe, make a valid configuration change, then use an invalid external GSettings value and confirm recovery to the previous valid configuration.
 25. Disable the extension and confirm the native panel styling, indicators, dock actors, Island surface, Control Center menu, Command palette, Widgets, Snap keybindings, Spaces listeners, Canvas/Edge actors, Flow listeners, timers, and other actors return to their prior state.
 26. Re-enable, then verify user-level removal and recovery:

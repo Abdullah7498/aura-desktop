@@ -17,6 +17,7 @@ export class SystemActivityProviders {
             'org.freedesktop.UPower.Device', this._cancellable, (bus, result) => {
                 try {
                     const proxy = Gio.DBusProxy.new_for_bus_finish(result);
+                    if (this._cancellable.is_cancelled()) return;
                     const update = () => {
                         const get = key => proxy.get_cached_property(key)?.deep_unpack();
                         const percent = Math.round(get('Percentage') ?? 100);

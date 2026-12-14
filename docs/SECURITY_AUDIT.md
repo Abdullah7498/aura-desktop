@@ -1,0 +1,9 @@
+# Security audit — 0.1.0-alpha
+
+The command palette passes known settings panels to `gnome-control-center` through a fixed allowlist and never uses query text as a shell command. User actions launch installed `.desktop` IDs only after explicit authorization. Calculator input uses a bounded arithmetic parser. Theme, profile, Spaces and Flow JSON are bounded and validated; no imported code or CSS is evaluated. There is no telemetry, network client, root requirement for normal installation, SELinux modification or Wayland bypass.
+
+This audit fixed three input/lifecycle paths: file imports in Studio now require a native regular file and check size before loading; installer and rollback reject symlink trees and remove group/world write permissions from staged files; stale MPRIS requests and D-Bus proxy completions are ignored after owner replacement or module teardown. The install/rollback regression test verifies that a symlink package or backup leaves the current installation untouched.
+
+ZIP creation uses `zip` on the repository’s staged package. Installation accepts a directory and does not extract arbitrary ZIP input. Users should build from a reviewed checkout; the installer does not authenticate a supplied directory. `metadata.json` UUID and GSettings schema are checked before installation, but the metadata check is a literal string match, not a signature. Backups remain local under the user’s GNOME Shell data directory. Existing user GSettings values are not reset by install, uninstall or rollback.
+
+Remaining target checks: confirm generic Island notifications do not expose content on the lock screen; verify D-Bus authorization failures and device service disappearance; inspect actual permissions and SELinux context after install; test other extensions and shortcut conflicts. A redistribution license has not been declared, so the RPM remains a local experiment. No third-party npm runtime dependencies are declared.

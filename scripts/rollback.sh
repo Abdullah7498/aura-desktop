@@ -5,6 +5,7 @@ uuid='aura-desktop@auradesktop.local'
 backup=${1:-}
 [[ -n "$backup" && -d "$backup" ]] || { echo "Usage: $0 BACKUP_DIRECTORY" >&2; exit 2; }
 [[ -f "$backup/metadata.json" ]] || { echo 'Backup metadata.json is missing.' >&2; exit 2; }
+[[ ! -L "$backup" && -z "$(find "$backup" -type l -print -quit)" ]] || { echo 'Backup symlinks are not allowed.' >&2; exit 2; }
 grep -Fq '"uuid": "aura-desktop@auradesktop.local"' "$backup/metadata.json" || { echo 'Backup UUID does not match Aura Desktop.' >&2; exit 2; }
 base="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
 target="$base/$uuid"
@@ -20,6 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT
 cp -a "$backup/." "$stage/"
+chmod -R go-w "$stage"
 command -v glib-compile-schemas >/dev/null || { echo 'glib-compile-schemas is required to validate the backup.' >&2; exit 2; }
 glib-compile-schemas --strict "$stage/schemas"
 if [[ -e "$target" ]]; then

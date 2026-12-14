@@ -10,7 +10,7 @@ export class MprisProvider {
         this._emit = emit;
         this._cancellable = new Gio.Cancellable();
         this._players = new Map();
-        this._pending = new Set();
+        this._pending = new Map();
         this._closed = false;
         const signal = Gio.DBus.session.signal_subscribe(
             'org.freedesktop.DBus', 'org.freedesktop.DBus', 'NameOwnerChanged',
@@ -42,18 +42,19 @@ export class MprisProvider {
 
     _add(name) {
         if (this._players.has(name) || this._pending.has(name)) return;
-        this._pending.add(name);
+        const request = {};
+        this._pending.set(name, request);
         Gio.DBusProxy.new_for_bus(Gio.BusType.SESSION, Gio.DBusProxyFlags.NONE,
             null, name, '/org/mpris/MediaPlayer2', PLAYER_IFACE,
             this._cancellable, (bus, result) => {
-                this._pending.delete(name);
                 try {
                     const proxy = Gio.DBusProxy.new_for_bus_finish(result);
-                    if (this._closed || this._cancellable.is_cancelled()) return;
+                    if (this._closed || this._cancellable.is_cancelled() || this._pending.get(name) !== request) return;
+                    this._pending.delete(name);
                     const id = proxy.connect('g-properties-changed', () => this._update(name, proxy));
                     this._players.set(name, {proxy, id});
                     this._update(name, proxy);
-                } catch (_) { /* Service vanished while connecting. */ }
+                } catch (_) { if (this._pending.get(name) === request) this._pending.delete(name); }
             });
     }
 
@@ -84,6 +85,8 @@ export class MprisProvider {
 
     _call(name, method) {
         Gio.DBus.session.call(name, '/org/mpris/MediaPlayer2', PLAYER_IFACE, method,
-            null, null, Gio.DBusCallFlags.NONE, 2000, this._cancellable, () => {});
+            null, null, Gio.DBusCallFlags.NONE, 2000, this._cancellable, (bus, result) => {
+                try { bus.call_finish(result); } catch (_) { /* Player disappeared or request was cancelled. */ }
+            });
     }
 }

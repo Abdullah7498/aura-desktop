@@ -10,3 +10,7 @@ export function refreshAction(key) {
     if (key === 'safe-last-good') return 'none';
     return LIVE_KEYS.has(key) ? 'validate' : 'restart';
 }
+
+export function focusNotificationRequired({controlCenterEnabled, commandEnabled, focusEnabled, focusMode}) {
+    return controlCenterEnabled || commandEnabled || focusEnabled || focusMode;
+}

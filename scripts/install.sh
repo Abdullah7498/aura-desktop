@@ -5,6 +5,7 @@ uuid='aura-desktop@auradesktop.local'
 source_dir=${1:-}
 [[ -n "$source_dir" && -d "$source_dir" ]] || { echo "Usage: $0 PATH_TO_PACKAGED_EXTENSION_DIRECTORY" >&2; exit 2; }
 [[ -f "$source_dir/metadata.json" ]] || { echo 'Package metadata.json is missing.' >&2; exit 2; }
+[[ ! -L "$source_dir" && -z "$(find "$source_dir" -type l -print -quit)" ]] || { echo 'Package symlinks are not allowed.' >&2; exit 2; }
 grep -Fq '"uuid": "aura-desktop@auradesktop.local"' "$source_dir/metadata.json" || { echo 'Package UUID does not match Aura Desktop.' >&2; exit 2; }
 command -v glib-compile-schemas >/dev/null || { echo 'glib-compile-schemas is required (install glib2-devel on Fedora).'; exit 2; }
 
@@ -23,6 +24,7 @@ cleanup() {
 }
 trap cleanup EXIT
 cp -a "$source_dir/." "$stage/"
+chmod -R go-w "$stage"
 glib-compile-schemas --strict "$stage/schemas"
 if [[ -e "$target" ]]; then
   backup="$backup_root/$stamp-installed"

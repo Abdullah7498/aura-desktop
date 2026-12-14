@@ -12,6 +12,7 @@ import {AuraCommand} from '../modules/command.js';
 import {AdaptiveAccent} from './adaptive-accent.js';
 import * as Shell51 from '../compat/shell51.js';
 import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
 import {applyPerformanceSettings} from './performance.js';
 import {CommandFocusTimer} from './command-focus-timer.js';
 import {AuraWidgets} from '../modules/widgets.js';
@@ -20,7 +21,7 @@ import {AuraSpaces} from '../modules/spaces.js';
 import {AuraCanvas, AuraContext, AuraFocus, AuraFocusNotifications, AuraEdge, AuraFlow, AuraMorph, AuraSafe, restoreSnapshot} from '../modules/task09.js';
 import {validateCanvas, validateContext, validateEdge, validateFlow} from './innovations-model.js';
 import {isValidShortcut} from './config.js';
-import {refreshAction} from './refresh-policy.js';
+import {focusNotificationRequired, refreshAction} from './refresh-policy.js';
 
 export class AuraRuntime {
     constructor(extension) {
@@ -112,7 +113,9 @@ export class AuraRuntime {
             modules.register('context', scope => new AuraContext(scope, settings));
         if (settings.get_boolean('focus-enabled'))
             modules.register('focus', scope => new AuraFocus(scope, settings, this._focusTimer));
-        if (layout.controlCenterEnabled || layout.commandEnabled || settings.get_boolean('focus-enabled'))
+        if (focusNotificationRequired({controlCenterEnabled: layout.controlCenterEnabled,
+            commandEnabled: layout.commandEnabled, focusEnabled: settings.get_boolean('focus-enabled'),
+            focusMode: settings.get_boolean('control-center-focus-mode')}))
             modules.register('focus-notifications', scope => new AuraFocusNotifications(scope, settings));
         if (settings.get_boolean('edge-enabled'))
             modules.register('edge', scope => new AuraEdge(scope, theme, settings));
@@ -137,7 +140,22 @@ export class AuraRuntime {
         }
         modules.startAll();
         this._morphPending = false;
-        lifecycle.connect(settings, 'changed', (_settings, key) => this._scheduleRefresh(refreshAction(key)));
+        lifecycle.connect(settings, 'changed', (_settings, key) => {
+            let action = refreshAction(key);
+            if (key === 'control-center-focus-mode') {
+                const required = focusNotificationRequired({controlCenterEnabled: layout.controlCenterEnabled,
+                    commandEnabled: layout.commandEnabled, focusEnabled: settings.get_boolean('focus-enabled'),
+                    focusMode: settings.get_boolean('control-center-focus-mode')});
+                const owns = modules.activeModules.includes('focus-notifications');
+                if (required && !owns) {
+                    const notifications = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
+                    settings.set_boolean('control-center-focus-restore-banners', notifications.get_boolean('show-banners'));
+                    notifications.run_dispose();
+                }
+                if (required !== owns) action = 'restart';
+            }
+            this._scheduleRefresh(action);
+        });
         lifecycle.connect(this._interfaceSettings, 'changed::color-scheme', () => this._scheduleRefresh());
         lifecycle.connect(this._interfaceSettings, 'changed::enable-animations', () => this._scheduleRefresh());
         this._adaptiveProvider?.refresh();

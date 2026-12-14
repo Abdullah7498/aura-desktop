@@ -51,6 +51,8 @@ Release checklist, recovery, customization, performance capture, and limitations
 
 The consolidated integration review is in `docs/INTEGRATION_REPORT.md`. The `integration/aura-v0.1-alpha` branch contains the full Task 01–10 history and the Task 11 integration fixes.
 
+The deep engineering audit is in `docs/ENGINEERING_AUDIT.md`, with a source feature matrix, GNOME 51.1 compatibility evidence, and security findings in the adjacent `FEATURE_MATRIX.md`, `GNOME_COMPATIBILITY.md`, and `SECURITY_AUDIT.md` files. Begin target testing with the cautious first-launch procedure in `docs/LOCAL_TESTING.md`.
+
 ```sh
 npm test
 npm run check
