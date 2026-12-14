@@ -131,6 +131,18 @@ export class ThemeEngine {
         ].join(';'));
     }
 
+    styleCommand(actor, config = {}) {
+        const token = createDesignTokens(this._theme, 'popover');
+        const surface = colorToRgba(this._theme.components.popover.surfaceColor,
+            (config.commandOpacity ?? 96) / 100);
+        this.apply(actor, [
+            `background-color: ${surface}`, `color: ${token.foreground}`,
+            `border: ${token.border}`, `border-radius: ${config.commandCornerRadius ?? 20}px`,
+            `box-shadow: ${token.shadow}`, `font-family: "${token.fontFamily}"`,
+            `font-size: ${token.fontSize}`, `font-weight: ${token.fontWeight}`,
+        ].join(';'));
+    }
+
     iconSize(component = 'dock') {
         return this._theme.components[component].iconSize;
     }

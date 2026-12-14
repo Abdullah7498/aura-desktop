@@ -8,10 +8,12 @@ import {FloatingDock} from '../modules/dock.js';
 import {AuraPanel} from '../modules/panel.js';
 import {AuraIsland} from '../modules/island.js';
 import {AuraControlCenter} from '../modules/control-center.js';
+import {AuraCommand} from '../modules/command.js';
 import {AdaptiveAccent} from './adaptive-accent.js';
 import * as Shell51 from '../compat/shell51.js';
 import GLib from 'gi://GLib';
 import {applyPerformanceSettings} from './performance.js';
+import {CommandFocusTimer} from './command-focus-timer.js';
 
 export class AuraRuntime {
     constructor(extension) {
@@ -25,8 +27,10 @@ export class AuraRuntime {
         this._adaptiveAccent = null;
         try {
             const config = this._readConfiguration(settings);
+            this._focusTimer = new CommandFocusTimer(settings);
             this._start(settings, config);
         } catch (error) {
+            this._focusTimer?.dispose(); this._focusTimer = null;
             reportAuraError(error, {module: 'configuration', phase: 'validate'});
             this._interfaceSettings = null;
         }
@@ -63,6 +67,8 @@ export class AuraRuntime {
             modules.register('island', scope => new AuraIsland(scope, theme, layout, settings));
         if (layout.controlCenterEnabled)
             modules.register('control-center', scope => new AuraControlCenter(scope, theme, layout, settings));
+        if (layout.commandEnabled)
+            modules.register('command', scope => new AuraCommand(scope, theme, layout, settings, this._focusTimer));
         if (document.adaptiveAccent) {
             modules.register('adaptive-colors', scope => {
                 this._adaptiveProvider = new AdaptiveAccent(scope, this._interfaceSettings, accent => {
@@ -121,6 +127,13 @@ export class AuraRuntime {
         }
         const lifecycle = this._lifecycle;
         this._lifecycle = null;
+        if (!preserveAdaptive && this._focusTimer) {
+            try { this._focusTimer.stop(); } catch (error) {
+                reportAuraError(error, {module: 'command-focus-timer', phase: 'disable'});
+            }
+            this._focusTimer.dispose();
+            this._focusTimer = null;
+        }
         this._cancelScheduledRefresh();
         try { lifecycle.dispose(); } catch (error) {
             reportAuraError(error, {module: 'runtime', phase: 'disable'});

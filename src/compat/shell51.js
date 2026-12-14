@@ -11,6 +11,7 @@ import * as ShellVolume from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as ShellRfkill from 'resource:///org/gnome/shell/ui/status/rfkill.js';
 import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
 import {Slider as ShellSlider} from 'resource:///org/gnome/shell/ui/slider.js';
+import {spawn as shellSpawn} from 'resource:///org/gnome/shell/misc/util.js';
 
 /**
  * GNOME Shell 51 integration seam. Keep Shell UI imports and version-sensitive
@@ -200,4 +201,58 @@ export function showScreenRecordingUI() {
 
 export function createSlider(value = 0) {
     return new ShellSlider(value);
+}
+
+export function searchApplications(query) {
+    return Shell.AppSystem.search(query);
+}
+
+export function runningWindows() {
+    return global.get_window_actors().map(actor => actor.meta_window).filter(window =>
+        window && !window.is_skip_taskbar() && window.get_title());
+}
+
+export function activateWindow(window) {
+    window.activate(global.get_current_time());
+}
+
+export function focusedWindow() {
+    return global.display.focus_window;
+}
+
+export function setWindowAction(window, action) {
+    if (!window) return;
+    if (action === 'minimize') window.minimize();
+    else if (action === 'maximize') window.maximize(Meta.MaximizeFlags.BOTH);
+    else if (action === 'unmaximize') window.unmaximize(Meta.MaximizeFlags.BOTH);
+    else if (action === 'close') window.delete(global.get_current_time());
+}
+
+export function openSettingsPanel(panel) {
+    const supported = new Set(['wifi', 'network', 'bluetooth', 'display', 'sound', 'keyboard', 'mouse', 'power', 'privacy', 'background', 'appearance', 'multitasking']);
+    if (!supported.has(panel)) return false;
+    shellSpawn(['gnome-control-center', panel]);
+    return true;
+}
+
+export function openUri(uri) {
+    Gio.app_info_launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
+}
+
+/** Load GNOME's configured remote providers only when the palette requests file search. */
+export async function searchSystemProviders(terms, cancellable) {
+    const RemoteSearch = await import('resource:///org/gnome/shell/ui/remoteSearch.js');
+    const ParentalControlsManager = await import('resource:///org/gnome/shell/misc/parentalControlsManager.js');
+    const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.search-providers'});
+    const parentalControls = ParentalControlsManager.getDefault();
+    const providers = RemoteSearch.loadRemoteSearchProviders(settings).filter(provider =>
+        !provider.appInfo || parentalControls.shouldShowApp(provider.appInfo));
+    const batches = await Promise.all(providers.map(async provider => {
+        try {
+            const ids = await provider.getInitialResultSet(terms, cancellable);
+            const metas = await provider.getResultMetas(ids.slice(0, 5), cancellable);
+            return metas.map(meta => ({provider, meta}));
+        } catch (_) { return []; }
+    }));
+    return batches.flat();
 }

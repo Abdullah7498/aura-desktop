@@ -61,6 +61,15 @@ export function readSettings(settings) {
         controlCenterSavedLayouts: settings.get_string('control-center-saved-layouts'),
         controlCenterFocusMode: settings.get_boolean('control-center-focus-mode'),
         controlCenterFocusRestoreBanners: settings.get_boolean('control-center-focus-restore-banners'),
+        commandEnabled: settings.get_boolean('command-enabled'),
+        commandShortcut: settings.get_strv('toggle-command')[0] ?? '',
+        commandWidth: settings.get_int('command-width'),
+        commandOpacity: settings.get_int('command-opacity'),
+        commandCornerRadius: settings.get_int('command-corner-radius'),
+        commandAnimations: settings.get_boolean('command-animations'),
+        commandFileSearch: settings.get_boolean('command-file-search'),
+        commandDocuments: settings.get_string('command-documents'),
+        commandFocusDeadline: settings.get_string('command-focus-deadline'),
     };
 }
 

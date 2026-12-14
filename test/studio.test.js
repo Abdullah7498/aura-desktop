@@ -28,6 +28,9 @@ const DEFAULTS = {
         'dark-mode', 'night-light', 'do-not-disturb', 'airplane', 'media', 'recording', 'focus', 'performance'],
     'control-center-saved-layouts': '', 'control-center-focus-mode': false,
     'control-center-focus-restore-banners': true,
+    'command-enabled': true, 'toggle-command': ['<Super><Shift>space'], 'command-width': 720,
+    'command-opacity': 96, 'command-corner-radius': 20, 'command-animations': true,
+    'command-file-search': false, 'command-documents': '',
 };
 
 class MockSettings {
@@ -119,6 +122,19 @@ test('Studio stores Control Center layout changes in history and profiles', () =
     assert.equal(settings.get_string('control-center-position'), 'right');
     assert.deepEqual(settings.get_strv('control-center-controls'), DEFAULTS['control-center-controls']);
     history.dispose();
+});
+
+test('Studio validates, stores, undoes, and profiles Aura Command settings', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    const documents = JSON.stringify({version: 1, commands: [{name: 'Editor', desktopId: 'org.editor.desktop', authorized: true}], projects: []});
+    history.apply({'command-width': 840, 'command-file-search': true, 'command-documents': documents});
+    assert.equal(settings.get_int('command-width'), 840);
+    assert.equal(JSON.parse(settings.get_string('command-documents')).commands[0].authorized, true);
+    assert.equal(history.undo(), true);
+    assert.equal(settings.get_int('command-width'), 720);
+    assert.equal(history.redo(), true);
+    assert.equal(settings.get_boolean('command-file-search'), true);
 });
 
 test('Studio undo and redo restore full configuration snapshots', () => {

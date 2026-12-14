@@ -31,6 +31,9 @@ export const STUDIO_SETTING_TYPES = Object.freeze({
     'control-center-animations': 'boolean', 'control-center-controls': 'strv',
     'control-center-saved-layouts': 'string',
     'control-center-focus-mode': 'boolean', 'control-center-focus-restore-banners': 'boolean',
+    'command-enabled': 'boolean', 'toggle-command': 'strv', 'command-width': 'int',
+    'command-opacity': 'int', 'command-corner-radius': 'int', 'command-animations': 'boolean',
+    'command-file-search': 'boolean', 'command-documents': 'string',
 });
 
 export const PROFILE_SETTING_KEYS = Object.freeze(
@@ -98,6 +101,10 @@ function configFields(values) {
         'control-center-controls': ['controlCenterControls'], 'control-center-saved-layouts': ['controlCenterSavedLayouts'],
         'control-center-focus-mode': ['controlCenterFocusMode'],
         'control-center-focus-restore-banners': ['controlCenterFocusRestoreBanners'],
+        'command-enabled': ['commandEnabled'], 'toggle-command': ['commandShortcut', value => value[0] ?? ''],
+        'command-width': ['commandWidth'], 'command-opacity': ['commandOpacity'],
+        'command-corner-radius': ['commandCornerRadius'], 'command-animations': ['commandAnimations'],
+        'command-file-search': ['commandFileSearch'], 'command-documents': ['commandDocuments'],
     };
     for (const [key, [name, transform]] of Object.entries(mappings)) {
         if (Object.hasOwn(values, key))
@@ -233,6 +240,17 @@ function writeValues(settings, values) {
         settings.revert();
         throw error;
     }
+}
+
+/** Apply one validated allowlisted settings snapshot with rollback on a partial write. */
+export function applyStudioValues(settings, values) {
+    const before = readStudioValues(settings);
+    const next = {...before, ...clone(values)};
+    const validation = validateStudioValues(next);
+    if (!validation.valid)
+        throw new TypeError(validation.errors.join('; '));
+    writeValues(settings, Object.fromEntries(Object.entries(next)
+        .filter(([key, value]) => !same(before[key], value))));
 }
 
 /** Atomic settings writer with rollback and in-session undo/redo history. */

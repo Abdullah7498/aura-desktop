@@ -1,4 +1,5 @@
 import {CONTROL_CENTER_CONTROLS, validateControlCenterLayouts} from './control-center-model.js';
+import {validateCommandDocument} from './command-model.js';
 
 export const DEFAULTS = Object.freeze({
     dockPosition: 'bottom',
@@ -58,6 +59,15 @@ export const DEFAULTS = Object.freeze({
     controlCenterSavedLayouts: '',
     controlCenterFocusMode: false,
     controlCenterFocusRestoreBanners: true,
+    commandEnabled: true,
+    commandShortcut: '<Super><Shift>space',
+    commandWidth: 720,
+    commandOpacity: 96,
+    commandCornerRadius: 20,
+    commandAnimations: true,
+    commandFileSearch: false,
+    commandDocuments: '',
+    commandFocusDeadline: '',
 });
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -155,6 +165,23 @@ export function validateConfig(input) {
     if (typeof value.controlCenterSavedLayouts !== 'string' ||
         !validateControlCenterLayouts(value.controlCenterSavedLayouts).valid)
         errors.push('controlCenterSavedLayouts must be valid declarative layout JSON');
+    if (typeof value.commandEnabled !== 'boolean' || typeof value.commandAnimations !== 'boolean' ||
+        typeof value.commandFileSearch !== 'boolean')
+        errors.push('Command enable, animation, and file search flags must be booleans');
+    if (typeof value.commandShortcut !== 'string' ||
+        !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value.commandShortcut))
+        errors.push('commandShortcut must be a valid accelerator string');
+    if (!Number.isInteger(value.commandWidth) || value.commandWidth < 480 || value.commandWidth > 900)
+        errors.push('commandWidth must be an integer from 480 to 900');
+    if (!Number.isInteger(value.commandOpacity) || value.commandOpacity < 50 || value.commandOpacity > 100)
+        errors.push('commandOpacity must be an integer from 50 to 100');
+    if (!Number.isInteger(value.commandCornerRadius) || value.commandCornerRadius < 0 || value.commandCornerRadius > 40)
+        errors.push('commandCornerRadius must be an integer from 0 to 40');
+    if (typeof value.commandDocuments !== 'string' || !validateCommandDocument(value.commandDocuments).valid)
+        errors.push('commandDocuments must be valid declarative JSON with authorized app actions');
+    if (typeof value.commandFocusDeadline !== 'string' ||
+        (value.commandFocusDeadline !== '' && !/^\d{13}$/.test(value.commandFocusDeadline)))
+        errors.push('commandFocusDeadline must be empty or a Unix timestamp in milliseconds');
     return {valid: errors.length === 0, errors, value};
 }
 

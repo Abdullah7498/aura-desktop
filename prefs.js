@@ -10,6 +10,7 @@ import {validateConfig} from './src/core/config.js';
 import {ConfigurationHistory, parseProfilesJson, readStudioValues, saveProfile, deleteProfile,
     STUDIO_SETTING_TYPES} from './src/core/studio.js';
 import {CONTROL_CENTER_CONTROLS, validateControlCenterLayouts, saveControlCenterLayout} from './src/core/control-center-model.js';
+import {validateCommandDocument} from './src/core/command-model.js';
 
 const PRESET_LABELS = {
     signature: 'Aura Signature', glass: 'Aura Glass', mono: 'Aura Mono',
@@ -501,8 +502,8 @@ export default class AuraPreferences extends ExtensionPreferences {
         }
         const componentColors = makeGroup(colors, 'Component overrides', 'Dock, Panel, Island, and Control Center colors can be customized independently. Contrast is checked for both light and dark appearances.');
         const componentColorControls = {};
-        for (const component of ['dock', 'panel', 'island', 'controlCenter']) {
-            const componentLabel = {dock: 'Dock', panel: 'Panel', island: 'Island', controlCenter: 'Control Center'}[component];
+        for (const component of ['dock', 'panel', 'island', 'controlCenter', 'popover']) {
+            const componentLabel = {dock: 'Dock', panel: 'Panel', island: 'Island', controlCenter: 'Control Center', popover: 'Aura Command'}[component];
             const group = makeGroup(colors, `${componentLabel} colors`);
             for (const [label, token] of [['Accent', 'accentColor'], ['Background', 'backgroundColor'], ['Foreground', 'foregroundColor']]) {
                 const document = themeDocument(settings);
@@ -532,7 +533,7 @@ export default class AuraPreferences extends ExtensionPreferences {
             const current = themeDocument(settings);
             for (const token of ['accentLight', 'accentDark'])
                 accentControls[token].refresh(current.tokens[token]);
-            for (const component of ['dock', 'panel', 'island', 'controlCenter']) {
+            for (const component of ['dock', 'panel', 'island', 'controlCenter', 'popover']) {
                 for (const token of ['accentColor', 'backgroundColor', 'foregroundColor']) {
                     const fallback = token === 'accentColor' ? current.tokens.accentLight :
                         token === 'backgroundColor' ? current.tokens.backgroundLight : current.tokens.foregroundLight;
@@ -772,7 +773,93 @@ export default class AuraPreferences extends ExtensionPreferences {
         const ccAvailability = makeGroup(controlCenter, 'System permissions and availability');
         makeActionRow(ccAvailability, 'System permissions', 'All Wi-Fi, Bluetooth, and power changes use desktop D-Bus services. Aura does not request elevated access or bypass authorization. Hardware-only airplane-mode blocks remain in force.');
 
-        const layouts = makePage(window, 'Layouts', 'view-grid-symbolic', 'Dock, Panel, and Island placement are configured on their own pages. Saved profiles capture the complete supported layout and appearance.');
+        const command = makePage(window, 'Command', 'system-search-symbolic', 'A fast local palette for applications, settings, windows, workspaces, themes, saved profiles and focus timers. Aura does not save search history or execute typed text.');
+        const commandGroup = makeGroup(command, 'Palette');
+        status.command = addStatus(commandGroup);
+        addSwitch(commandGroup, {settings, history, key: 'command-enabled', title: 'Enable Aura Command', status: status.command});
+        const commandShortcut = new Adw.EntryRow({title: 'Open palette shortcut'});
+        commandShortcut.set_text(settings.get_strv('toggle-command')[0] ?? '');
+        commandShortcut.connect('changed', row => {
+            const value = row.text;
+            if (!validateConfig({commandShortcut: value}).valid) {
+                row.add_css_class('error'); setStatus(status.command, 'Enter a valid GTK accelerator.', true); return;
+            }
+            row.remove_css_class('error'); runSafely(() => history.apply({'toggle-command': [value]}), status.command);
+        });
+        connectTracked(settings, 'changed::toggle-command', () => commandShortcut.set_text(settings.get_strv('toggle-command')[0] ?? ''), tracked);
+        commandGroup.add(commandShortcut); addResetSuffix(commandShortcut, history, ['toggle-command'], status.command);
+        addSettingSlider(commandGroup, {settings, history, key: 'command-width', title: 'Palette width (pixels)', min: 480, max: 900, step: 20, status: status.command, tracked, timers});
+        addSettingSlider(commandGroup, {settings, history, key: 'command-opacity', title: 'Surface opacity (%)', min: 50, max: 100, status: status.command, tracked, timers});
+        addSettingSlider(commandGroup, {settings, history, key: 'command-corner-radius', title: 'Corner radius (pixels)', min: 0, max: 40, status: status.command, tracked, timers});
+        addSwitch(commandGroup, {settings, history, key: 'command-animations', title: 'Animate palette', subtitle: 'GNOME reduced motion always takes precedence.', status: status.command});
+        addSwitch(commandGroup, {settings, history, key: 'command-file-search', title: 'Search GNOME providers for files',
+            subtitle: 'Off by default. When enabled, Aura queries only the providers enabled in GNOME Search settings, and only for “file …” searches.', status: status.command});
+
+        const actionGroup = makeGroup(command, 'Authorized commands and project folders', 'Commands launch installed desktop applications only after explicit authorization. Project shortcuts open local folders with the default file manager.');
+        const actionName = new Adw.EntryRow({title: 'Command name'});
+        const appDesktopId = new Adw.EntryRow({title: 'Installed application ID (example.desktop)'});
+        const authorizeCommand = new Gtk.CheckButton({label: 'I authorize this application launch', valign: Gtk.Align.CENTER});
+        const addCommandRow = new Adw.ActionRow({title: 'Add authorized desktop application'});
+        const addCommandButton = new Gtk.Button({label: 'Add', valign: Gtk.Align.CENTER});
+        addCommandButton.add_css_class('suggested-action'); addCommandRow.add_suffix(authorizeCommand); addCommandRow.add_suffix(addCommandButton);
+        [actionName, appDesktopId, addCommandRow].forEach(row => actionGroup.add(row));
+        const projectName = new Adw.EntryRow({title: 'Project shortcut name'});
+        const projectPath = new Adw.EntryRow({title: 'Absolute local project folder path'});
+        const addProjectRow = new Adw.ActionRow({title: 'Add project folder shortcut'});
+        const addProjectButton = new Gtk.Button({label: 'Add', valign: Gtk.Align.CENTER});
+        addProjectButton.add_css_class('suggested-action'); addProjectRow.add_suffix(addProjectButton);
+        actionGroup.add(projectName); actionGroup.add(projectPath); actionGroup.add(addProjectRow);
+        const savedActions = makeGroup(command, 'Saved actions');
+        const savedActionRows = [];
+        const refreshActions = () => {
+            for (const row of savedActionRows) savedActions.remove(row);
+            savedActionRows.length = 0;
+            const parsed = validateCommandDocument(settings.get_string('command-documents'));
+            if (!parsed.valid) { setStatus(status.command, parsed.errors.join('; '), true); return; }
+            const records = [
+                ...parsed.value.commands.map((item, index) => ({name: item.name, subtitle: `Authorized app: ${item.desktopId}`, remove: () => {
+                    const next = {...parsed.value, commands: parsed.value.commands.filter((_, itemIndex) => itemIndex !== index)};
+                    history.apply({'command-documents': JSON.stringify(next)});
+                }})),
+                ...parsed.value.projects.map((item, index) => ({name: item.name, subtitle: `Folder: ${item.path}`, remove: () => {
+                    const next = {...parsed.value, projects: parsed.value.projects.filter((_, itemIndex) => itemIndex !== index)};
+                    history.apply({'command-documents': JSON.stringify(next)});
+                }})),
+            ];
+            for (const item of records) {
+                const row = new Adw.ActionRow({title: item.name, subtitle: item.subtitle});
+                const remove = new Gtk.Button({label: 'Remove', valign: Gtk.Align.CENTER});
+                remove.add_css_class('flat'); remove.connect('clicked', () => runSafely(item.remove, status.command));
+                row.add_suffix(remove); savedActions.add(row); savedActionRows.push(row);
+            }
+            if (!records.length) savedActionRows.push(makeActionRow(savedActions, 'No saved actions', 'Add a desktop app command or local project folder above.'));
+        };
+        const saveAction = (commands, projects) => runSafely(() => {
+            const document = JSON.stringify({version: 1, commands, projects});
+            const validated = validateCommandDocument(document);
+            if (!validated.valid) throw new TypeError(validated.errors.join('; '));
+            history.apply({'command-documents': document});
+            refreshActions();
+        }, status.command, 'Saved.');
+        addCommandButton.connect('clicked', () => {
+            if (!authorizeCommand.active) { setStatus(status.command, 'Explicit authorization is required before adding this command.', true); return; }
+            const parsed = validateCommandDocument(settings.get_string('command-documents'));
+            if (!parsed.valid) { setStatus(status.command, parsed.errors.join('; '), true); return; }
+            saveAction([...parsed.value.commands, {name: actionName.text, desktopId: appDesktopId.text, authorized: true}], parsed.value.projects);
+            actionName.set_text(''); appDesktopId.set_text(''); authorizeCommand.active = false;
+        });
+        addProjectButton.connect('clicked', () => {
+            const parsed = validateCommandDocument(settings.get_string('command-documents'));
+            if (!parsed.valid) { setStatus(status.command, parsed.errors.join('; '), true); return; }
+            saveAction(parsed.value.commands, [...parsed.value.projects, {name: projectName.text, path: projectPath.text}]);
+            projectName.set_text(''); projectPath.set_text('');
+        });
+        connectTracked(settings, 'changed::command-documents', refreshActions, tracked);
+        refreshActions();
+        const commandSafety = makeGroup(command, 'Privacy and safety');
+        makeActionRow(commandSafety, 'Search privacy', 'Aura stores no search history. GNOME search providers load only when enabled here and the query begins with “file ”. Palette text is parsed locally; no shell is invoked.');
+
+        const layouts = makePage(window, 'Layouts', 'view-grid-symbolic', 'Dock, Panel, Island, Control Center, and Command placement are configured on their own pages. Saved profiles capture the complete supported layout and appearance.');
         const layoutInfo = makeGroup(layouts, 'Current arrangement');
         const dockLayoutSummary = makeActionRow(layoutInfo, 'Dock', '');
         const panelLayoutSummary = makeActionRow(layoutInfo, 'Panel', '');
@@ -857,9 +944,10 @@ export default class AuraPreferences extends ExtensionPreferences {
         addSwitch(enabledModules, {settings, history, key: 'panel-enabled', title: 'Aura Panel', subtitle: 'Styles the native top panel and optional Aura indicators.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'island-enabled', title: 'Aura Island', subtitle: 'Contextual activity surface and media controls.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'control-center-enabled', title: 'Aura Control Center', subtitle: 'System controls backed by GNOME and desktop services.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'command-enabled', title: 'Aura Command', subtitle: 'Keyboard-first search, app launch, settings, profiles, windows, and focus timers.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'adaptive-accent', title: 'Adaptive Colors', subtitle: 'Extract a local wallpaper accent only when the wallpaper changes.', status: status.modules});
         const futureModules = makeGroup(modules, 'Not available yet');
-        for (const title of ['Aura Command', 'Widgets', 'Smart Window Management']) {
+        for (const title of ['Widgets', 'Smart Window Management']) {
             const row = makeActionRow(futureModules, title, 'Not implemented in this milestone.');
             row.sensitive = false;
         }

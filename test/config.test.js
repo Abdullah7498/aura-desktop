@@ -6,6 +6,15 @@ test('defaults satisfy the configuration contract', () => {
     assert.deepEqual(validateConfig({}), {valid: true, errors: [], value: DEFAULTS});
 });
 
+test('Command defaults, shortcut, appearance, and declarative actions validate', () => {
+    assert.equal(validateConfig({}).valid, true);
+    assert.equal(validateConfig({commandShortcut: '<Super><Shift>space', commandWidth: 900,
+        commandDocuments: JSON.stringify({version: 1, commands: [{name: 'Editor', desktopId: 'org.editor.desktop', authorized: true}], projects: []})}).valid, true);
+    for (const override of [{commandWidth: 479}, {commandOpacity: 101}, {commandShortcut: ' '},
+        {commandDocuments: '{"version":1,"commands":[{"name":"run","desktopId":"sh.desktop","authorized":false}],"projects":[]}'}])
+        assert.equal(validateConfig(override).valid, false);
+});
+
 test('accepts boundary dock sizes', () => {
     for (const dockIconSize of [36, 88]) {
         assert.equal(validateConfig({dockIconSize}).valid, true);

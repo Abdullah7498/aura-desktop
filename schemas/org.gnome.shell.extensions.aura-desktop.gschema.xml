@@ -63,5 +63,14 @@
     <key name="control-center-saved-layouts" type="s"><default>''</default><summary>Saved Control Center layouts</summary></key>
     <key name="control-center-focus-mode" type="b"><default>false</default><summary>Aura Focus Mode is active</summary></key>
     <key name="control-center-focus-restore-banners" type="b"><default>true</default><summary>Previous notification banner state for Focus Mode</summary></key>
+    <key name="command-enabled" type="b"><default>true</default><summary>Enable Aura Command</summary></key>
+    <key name="toggle-command" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;space']</default><summary>Open Aura Command palette</summary></key>
+    <key name="command-width" type="i"><default>720</default><range min="480" max="900"/><summary>Aura Command palette width</summary></key>
+    <key name="command-opacity" type="i"><default>96</default><range min="50" max="100"/><summary>Aura Command surface opacity percentage</summary></key>
+    <key name="command-corner-radius" type="i"><default>20</default><range min="0" max="40"/><summary>Aura Command corner radius</summary></key>
+    <key name="command-animations" type="b"><default>true</default><summary>Animate Aura Command palette</summary></key>
+    <key name="command-file-search" type="b"><default>false</default><summary>Allow opt-in search through GNOME configured search providers</summary></key>
+    <key name="command-documents" type="s"><default>''</default><summary>Authorized user commands and project shortcuts</summary></key>
+    <key name="command-focus-deadline" type="s"><default>''</default><summary>Internal active focus timer deadline</summary></key>
   </schema>
 </schemalist>
