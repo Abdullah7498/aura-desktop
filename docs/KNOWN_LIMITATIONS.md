@@ -12,6 +12,7 @@
 - Context is limited to app ID and workspace associations. Flow is limited to its documented allowlisted events/actions and has no general scripting facility.
 - Morph captures Shell CPU while theme transitions are requested. There is no public Shell extension API exposing accurate compositor frame-time or GPU timing; the benchmark is not a frame-rate or smoothness test.
 - The under-30-MiB Lite idle RAM and near-zero idle CPU values are design targets only. No measurements are published until collected on the target Fedora session.
+- Performance changes on the audit branch are source-level optimizations only. Dock, Island, Widget, and Control Center runtime behavior and the benchmark deltas require Fedora validation. The clock card can lag a minute boundary by up to 30 seconds; Studio scenario samples cover GNOME Shell, not Studio's separate GTK process.
 - Real-time blur and forced GTK/Qt/Electron app themes are not supported. Downloads have no common progress API. Device/service controls may be unavailable on hardware or sessions without the relevant daemon.
 - Island uses provider-specific symbolic icons; it does not load MPRIS album artwork or fetch remote artwork. The new extension stylesheet and Studio swatch drawing have only Cloud syntax/structure checks and need real Shell/GTK visual inspection.
 - The repository has no declared redistribution license. `aura-desktop.spec` uses `NOASSERTION` for local RPM build experiments; legal/package publication review is outstanding.
