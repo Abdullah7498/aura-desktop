@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.aura-desktop" path="/org/gnome/shell/extensions/aura-desktop/">
+    <key name="dock-position" type="i"><default>1</default><range min="0" max="3"/><summary>Dock position: top, bottom, left, or right</summary></key>
+    <key name="dock-layout" type="s"><default>'floating'</default><choices><choice value='floating'/><choice value='attached'/></choices><summary>Dock layout</summary></key>
+    <key name="dock-monitor" type="i"><default>-1</default><range min="-1" max="7"/><summary>Dock monitor, or primary monitor when -1</summary></key>
+    <key name="dock-icon-size" type="i"><default>56</default><range min="36" max="88"/><summary>Dock icon size in pixels</summary></key>
+    <key name="dock-autohide" type="b"><default>true</default><summary>Automatically hide the dock</summary></key>
+    <key name="dock-intelligent-hide" type="b"><default>false</default><summary>Hide the dock when a focused window overlaps it</summary></key>
+    <key name="dock-magnify" type="b"><default>false</default><summary>Magnify hovered dock icons</summary></key>
+    <key name="dock-enabled" type="b"><default>true</default><summary>Enable the Aura Dock module</summary></key>
+    <key name="toggle-dock" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;d']</default><summary>Toggle Aura dock visibility</summary></key>
+    <key name="theme-preset" type="s"><default>'signature'</default><summary>Aura Signature preset</summary></key>
+    <key name="theme-appearance" type="s"><default>'system'</default><summary>Theme light or dark appearance</summary></key>
+    <key name="adaptive-accent" type="b"><default>false</default><summary>Extract an accent from the current wallpaper</summary></key>
+    <key name="theme-json" type="s"><default>''</default><summary>Validated Aura theme document overrides</summary></key>
+    <key name="panel-style" type="s"><default>'floating'</default><choices><choice value='floating'/><choice value='attached'/></choices><summary>Panel appearance</summary></key>
+    <key name="panel-height" type="i"><default>36</default><range min="28" max="64"/><summary>Panel height</summary></key>
+    <key name="panel-margin" type="i"><default>8</default><range min="0" max="48"/><summary>Floating panel margin</summary></key>
+    <key name="panel-show-workspaces" type="b"><default>true</default><summary>Show Aura workspace indicator</summary></key>
+    <key name="panel-show-app-menu" type="b"><default>true</default><summary>Show Aura applications button</summary></key>
+    <key name="panel-enabled" type="b"><default>true</default><summary>Enable the Aura Panel module</summary></key>
+    <key name="panel-component-order" type="as"><default>['workspaces', 'applications']</default><summary>Order of Aura-owned panel components</summary></key>
+    <key name="performance-profile" type="s"><default>'balanced'</default><choices><choice value='lite'/><choice value='balanced'/><choice value='ultra'/></choices><summary>Aura performance profile</summary></key>
+    <key name="performance-animation-duration" type="i"><default>-1</default><range min="-1" max="500"/><summary>Animation duration override, or -1 for profile default</summary></key>
+    <key name="performance-shadow-mode" type="s"><default>'profile'</default><choices><choice value='profile'/><choice value='off'/><choice value='on'/></choices><summary>Shadow override or profile default</summary></key>
+    <key name="profiles-json" type="s"><default>''</default><summary>Validated named Aura desktop profiles</summary></key>
+    <key name="island-enabled" type="b"><default>true</default><summary>Enable Aura Island</summary></key>
+    <key name="island-position" type="i"><default>0</default><range min="0" max="3"/><summary>Aura Island screen position</summary></key>
+    <key name="island-width" type="i"><default>360</default><range min="260" max="620"/><summary>Aura Island width</summary></key>
+    <key name="island-height" type="i"><default>48</default><range min="40" max="120"/><summary>Aura Island height</summary></key>
+    <key name="island-shape" type="s"><default>'capsule'</default><choices><choice value='capsule'/><choice value='rounded'/></choices><summary>Aura Island shape</summary></key>
+    <key name="island-corner-radius" type="i"><default>24</default><range min="0" max="48"/><summary>Aura Island corner radius</summary></key>
+    <key name="island-opacity" type="i"><default>94</default><range min="50" max="100"/><summary>Aura Island opacity percentage</summary></key>
+    <key name="island-animation-duration" type="i"><default>160</default><range min="0" max="500"/><summary>Aura Island animation duration</summary></key>
+    <key name="island-display-duration" type="i"><default>3200</default><range min="1000" max="10000"/><summary>Temporary activity display duration</summary></key>
+    <key name="island-mpris-enabled" type="b"><default>true</default><summary>Enable MPRIS media activity</summary></key>
+    <key name="island-volume-enabled" type="b"><default>true</default><summary>Enable volume activity</summary></key>
+    <key name="island-brightness-enabled" type="b"><default>true</default><summary>Enable brightness activity</summary></key>
+    <key name="island-battery-enabled" type="b"><default>true</default><summary>Enable battery activity</summary></key>
+    <key name="island-bluetooth-enabled" type="b"><default>true</default><summary>Enable Bluetooth activity</summary></key>
+    <key name="island-timer-enabled" type="b"><default>true</default><summary>Enable timer activity</summary></key>
+    <key name="island-notifications-enabled" type="b"><default>true</default><summary>Enable generic notification activity</summary></key>
+    <key name="island-recording-enabled" type="b"><default>true</default><summary>Enable screen recording status</summary></key>
+    <key name="toggle-island" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;i']</default><summary>Toggle Aura Island expansion</summary></key>
+    <key name="island-priority-mpris" type="i"><default>90</default><range min="0" max="100"/><summary>MPRIS activity priority</summary></key>
+    <key name="island-priority-volume" type="i"><default>60</default><range min="0" max="100"/><summary>Volume activity priority</summary></key>
+    <key name="island-priority-brightness" type="i"><default>55</default><range min="0" max="100"/><summary>Brightness activity priority</summary></key>
+    <key name="island-priority-battery" type="i"><default>65</default><range min="0" max="100"/><summary>Battery activity priority</summary></key>
+    <key name="island-priority-bluetooth" type="i"><default>50</default><range min="0" max="100"/><summary>Bluetooth activity priority</summary></key>
+    <key name="island-priority-timer" type="i"><default>80</default><range min="0" max="100"/><summary>Timer activity priority</summary></key>
+    <key name="island-priority-notifications" type="i"><default>70</default><range min="0" max="100"/><summary>Notification activity priority</summary></key>
+    <key name="island-priority-recording" type="i"><default>85</default><range min="0" max="100"/><summary>Recording activity priority</summary></key>
+    <key name="control-center-enabled" type="b"><default>true</default><summary>Enable Aura Control Center</summary></key>
+    <key name="control-center-position" type="s"><default>'right'</default><choices><choice value='left'/><choice value='right'/></choices><summary>Control Center panel position</summary></key>
+    <key name="control-center-layout" type="s"><default>'expanded'</default><choices><choice value='compact'/><choice value='expanded'/></choices><summary>Control Center layout</summary></key>
+    <key name="control-center-control-size" type="s"><default>'normal'</default><choices><choice value='small'/><choice value='normal'/><choice value='large'/></choices><summary>Control Center control size</summary></key>
+    <key name="control-center-width" type="i"><default>380</default><range min="300" max="520"/><summary>Control Center width</summary></key>
+    <key name="control-center-opacity" type="i"><default>94</default><range min="50" max="100"/><summary>Control Center opacity</summary></key>
+    <key name="control-center-corner-radius" type="i"><default>20</default><range min="0" max="40"/><summary>Control Center corner radius</summary></key>
+    <key name="control-center-animations" type="b"><default>true</default><summary>Animate the Control Center menu</summary></key>
+    <key name="control-center-controls" type="as"><default>['network', 'bluetooth', 'volume', 'brightness', 'battery', 'power-profile', 'dark-mode', 'night-light', 'do-not-disturb', 'airplane', 'media', 'recording', 'focus', 'performance']</default><summary>Visible Control Center controls in order</summary></key>
+    <key name="control-center-saved-layouts" type="s"><default>''</default><summary>Saved Control Center layouts</summary></key>
+    <key name="control-center-focus-mode" type="b"><default>false</default><summary>Aura Focus Mode is active</summary></key>
+    <key name="control-center-focus-restore-banners" type="b"><default>true</default><summary>Previous notification banner state for Focus Mode</summary></key>
+    <key name="command-enabled" type="b"><default>true</default><summary>Enable Aura Command</summary></key>
+    <key name="toggle-command" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;space']</default><summary>Open Aura Command palette</summary></key>
+    <key name="command-width" type="i"><default>720</default><range min="480" max="900"/><summary>Aura Command palette width</summary></key>
+    <key name="command-opacity" type="i"><default>96</default><range min="50" max="100"/><summary>Aura Command surface opacity percentage</summary></key>
+    <key name="command-corner-radius" type="i"><default>20</default><range min="0" max="40"/><summary>Aura Command corner radius</summary></key>
+    <key name="command-animations" type="b"><default>true</default><summary>Animate Aura Command palette</summary></key>
+    <key name="command-file-search" type="b"><default>false</default><summary>Allow opt-in search through GNOME configured search providers</summary></key>
+    <key name="command-documents" type="s"><default>''</default><summary>Authorized user commands and project shortcuts</summary></key>
+    <key name="command-focus-deadline" type="s"><default>''</default><summary>Internal active focus timer deadline</summary></key>
+    <key name="widgets-enabled" type="b"><default>true</default><summary>Enable Aura desktop widgets</summary></key>
+    <key name="widget-ids" type="as"><default>['clock', 'calendar', 'battery', 'media', 'notes', 'focus']</default><summary>Enabled Aura widget identifiers</summary></key>
+    <key name="widget-layout" type="s"><default>''</default><summary>Validated widget positions and sizes</summary></key>
+    <key name="widget-opacity" type="i"><default>92</default><range min="50" max="100"/><summary>Widget surface opacity percentage</summary></key>
+    <key name="widget-corner-radius" type="i"><default>18</default><range min="0" max="40"/><summary>Widget corner radius</summary></key>
+    <key name="widget-sample-interval" type="i"><default>5</default><range min="2" max="30"/><summary>Shared resource widget sample interval in seconds</summary></key>
+    <key name="widget-notes" type="s"><default>''</default><summary>Private local notes text</summary></key>
+    <key name="widget-edit-shortcut" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;w']</default><summary>Toggle Aura Widgets position editing</summary></key>
+    <key name="snap-enabled" type="b"><default>true</default><summary>Enable Aura Snap window placement shortcuts</summary></key>
+    <key name="snap-gap" type="i"><default>12</default><range min="0" max="64"/><summary>Gap between snapped window edges</summary></key>
+    <key name="snap-auto-tile" type="b"><default>false</default><summary>Opt in to automatic two-column placement for new normal windows</summary></key>
+    <key name="snap-left" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;Left']</default><summary>Snap focused window left</summary></key>
+    <key name="snap-right" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;Right']</default><summary>Snap focused window right</summary></key>
+    <key name="snap-top" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;Up']</default><summary>Snap focused window to top half</summary></key>
+    <key name="snap-bottom" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;Down']</default><summary>Snap focused window to bottom half</summary></key>
+    <key name="snap-top-left" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;u']</default><summary>Snap focused window top left</summary></key>
+    <key name="snap-top-right" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;i']</default><summary>Snap focused window top right</summary></key>
+    <key name="snap-bottom-left" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;j']</default><summary>Snap focused window bottom left</summary></key>
+    <key name="snap-bottom-right" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;k']</default><summary>Snap focused window bottom right</summary></key>
+    <key name="snap-float" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;f']</default><summary>Toggle floating mode for the focused window</summary></key>
+    <key name="spaces-enabled" type="b"><default>true</default><summary>Enable Aura Spaces workspace profiles</summary></key>
+    <key name="spaces-profiles" type="s"><default>'{"version":1,"profiles":[{"name":"Work","workspaces":["Planning","Communication","Reference"],"groups":[{"name":"Communication","apps":["org.gnome.Calendar.desktop","org.gnome.Evolution.desktop"]}],"rules":[{"appId":"org.gnome.Calendar.desktop","workspace":2},{"appId":"org.gnome.Evolution.desktop","workspace":2}]},{"name":"Personal","workspaces":["Home","Media"],"groups":[],"rules":[]},{"name":"Developer","workspaces":["Editor","Terminal","Review"],"groups":[{"name":"Development","apps":["org.gnome.TextEditor.desktop","org.gnome.Terminal.desktop"]}],"rules":[{"appId":"org.gnome.Terminal.desktop","workspace":2}]}]}'</default><summary>Validated Aura Spaces profiles and application placement rules</summary></key>
+    <key name="spaces-active-profile" type="s"><default>'Work'</default><summary>Active Aura Spaces profile name</summary></key>
+    <key name="canvas-enabled" type="b"><default>false</default><summary>Enable Aura Canvas layout preview</summary></key>
+    <key name="canvas-layout" type="s"><default>''</default><summary>Validated Aura Canvas component arrangement</summary></key>
+    <key name="canvas-shortcut" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;c']</default><summary>Open Aura Canvas preview</summary></key>
+    <key name="context-enabled" type="b"><default>false</default><summary>Enable Aura Context application and workspace rules</summary></key>
+    <key name="context-auto-switch" type="b"><default>false</default><summary>Allow Context to switch profiles automatically</summary></key>
+    <key name="context-rules" type="s"><default>''</default><summary>Validated application and workspace profile associations</summary></key>
+    <key name="focus-enabled" type="b"><default>false</default><summary>Enable Aura Focus shortcut and timer</summary></key>
+    <key name="focus-duration" type="i"><default>25</default><range min="1" max="180"/><summary>Aura Focus session duration in minutes</summary></key>
+    <key name="focus-hide-widgets" type="b"><default>false</default><summary>Hide widgets during Aura Focus sessions</summary></key>
+    <key name="focus-shortcut" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;f']</default><summary>Start or stop Aura Focus</summary></key>
+    <key name="edge-enabled" type="b"><default>false</default><summary>Enable Aura Edge hidden shortcut panel</summary></key>
+    <key name="edge-shortcut" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;e']</default><summary>Toggle Aura Edge shortcut panel</summary></key>
+    <key name="edge-config" type="s"><default>''</default><summary>Validated Aura Edge shortcuts</summary></key>
+    <key name="flow-enabled" type="b"><default>false</default><summary>Enable declarative Aura Flow automations</summary></key>
+    <key name="flow-rules" type="s"><default>''</default><summary>Validated event and action automation rules</summary></key>
+    <key name="morph-enabled" type="b"><default>false</default><summary>Enable reduced-motion-aware Aura Morph transitions</summary></key>
+    <key name="morph-duration" type="i"><default>180</default><range min="0" max="500"/><summary>Aura Morph transition duration</summary></key>
+    <key name="safe-enabled" type="b"><default>true</default><summary>Keep a last-known-good Aura configuration snapshot</summary></key>
+    <key name="safe-last-good" type="s"><default>''</default><summary>Internal recoverable Aura configuration snapshot</summary></key>
+  </schema>
+</schemalist>
