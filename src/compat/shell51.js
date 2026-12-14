@@ -67,7 +67,8 @@ export function createAppContextMenu(button, app, actions) {
         menu.addMenuItem(item);
     };
     addItem(`Open ${app.get_name()}`, actions.activate);
-    addItem('Launch New Window', actions.launch);
+    if (app.can_open_new_window())
+        addItem('Launch New Window', () => app.open_new_window(-1));
     addItem(actions.isFavorite ? 'Unpin from Dock' : 'Pin to Dock', actions.toggleFavorite);
     if (app.get_windows().length > 0)
         addItem('Quit', () => app.request_quit());

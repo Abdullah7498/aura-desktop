@@ -103,7 +103,6 @@ export class FloatingDock {
             const isFavorite = favorites.includes(id);
             const menu = Shell51.createAppContextMenu(button, app, {
                 activate: () => Shell51.activateApp(app),
-                launch: () => app.activate(),
                 isFavorite,
                 toggleFavorite: () => isFavorite ? this._favorites.removeFavorite(id) : this._favorites.addFavorite(id),
             });
