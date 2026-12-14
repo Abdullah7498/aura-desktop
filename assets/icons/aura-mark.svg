@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="aura" x1="9" y1="7" x2="55" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B8A8FF"/><stop offset=".52" stop-color="#7A77E8"/><stop offset="1" stop-color="#67C7D6"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 7.5 54.5 20.2v23.6L32 56.5 9.5 43.8V20.2L32 7.5Z" stroke="url(#aura)" stroke-width="2.5"/>
+  <path d="m20.5 41 11.4-23 11.6 23M25 32h13" stroke="url(#aura)" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+  <circle cx="49.5" cy="15" r="3" fill="#AFA2FF"/>
+</svg>
