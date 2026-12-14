@@ -1,5 +1,7 @@
 # Aura Desktop 0.1.0-alpha
 
+The dedicated integration branch `integration/aura-v0.1-alpha` consolidates the Task 01–10 implementation history. The integration review reduces unnecessary module restarts for live settings, restores GNOME notification banners when Focus suppression ends, and checks local ES module imports during validation. See `docs/INTEGRATION_REPORT.md` for the full scope and outstanding Fedora acceptance work.
+
 **Elegance without limits.**
 
 This alpha packages Aura Desktop as a single native GNOME Shell extension. It is intended for local acceptance testing on Fedora 45 Workstation, GNOME Shell 51.1, GJS 1.90.2, Wayland.

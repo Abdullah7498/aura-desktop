@@ -1,6 +1,6 @@
-import {readdir} from 'node:fs/promises';
+import {access, readFile, readdir} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
-import {join} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 
 async function walk(directory) {
     const entries = await readdir(directory, {withFileTypes: true});
@@ -20,8 +20,15 @@ for (const file of files) {
     const result = spawnSync(process.execPath, ['--check', file], {stdio: 'inherit'});
     if (result.status !== 0)
         process.exit(result.status ?? 1);
+    const source = await readFile(file, 'utf8');
+    for (const match of source.matchAll(/\b(?:import|export)\s+(?:[^;'"\n]*?\s+from\s*)?['"](\.[^'"]+)['"]/g)) {
+        const target = resolve(dirname(file), match[1]);
+        try { await access(target); } catch {
+            throw new Error(`${file} imports missing local module ${match[1]}`);
+        }
+    }
 }
-console.log(`Syntax OK: ${files.length} JavaScript modules`);
+console.log(`Syntax and local imports OK: ${files.length} JavaScript modules`);
 const shell = spawnSync('bash', ['-n', 'scripts/install.sh', 'scripts/uninstall.sh', 'scripts/rollback.sh'],
     {stdio: 'inherit'});
 if (shell.error || shell.status !== 0) {

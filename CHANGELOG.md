@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha integration review
+
+- Consolidated Task 01–10 history on `integration/aura-v0.1-alpha`.
+- Validated module-owned live settings without rebuilding unrelated Shell modules.
+- Restored the previous GNOME notification banner setting on Focus module teardown.
+- Added local ES module import resolution to the repository check.
+
 ## 0.1.0-alpha — 2026-12-14
 
 First local acceptance build.

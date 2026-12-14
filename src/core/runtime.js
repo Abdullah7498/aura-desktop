@@ -20,6 +20,7 @@ import {AuraSpaces} from '../modules/spaces.js';
 import {AuraCanvas, AuraContext, AuraFocus, AuraFocusNotifications, AuraEdge, AuraFlow, AuraMorph, AuraSafe, restoreSnapshot} from '../modules/task09.js';
 import {validateCanvas, validateContext, validateEdge, validateFlow} from './innovations-model.js';
 import {isValidShortcut} from './config.js';
+import {refreshAction} from './refresh-policy.js';
 
 export class AuraRuntime {
     constructor(extension) {
@@ -111,7 +112,7 @@ export class AuraRuntime {
             modules.register('context', scope => new AuraContext(scope, settings));
         if (settings.get_boolean('focus-enabled'))
             modules.register('focus', scope => new AuraFocus(scope, settings, this._focusTimer));
-        if (layout.controlCenterEnabled || settings.get_boolean('focus-enabled'))
+        if (layout.controlCenterEnabled || layout.commandEnabled || settings.get_boolean('focus-enabled'))
             modules.register('focus-notifications', scope => new AuraFocusNotifications(scope, settings));
         if (settings.get_boolean('edge-enabled'))
             modules.register('edge', scope => new AuraEdge(scope, theme, settings));
@@ -136,14 +137,14 @@ export class AuraRuntime {
         }
         modules.startAll();
         this._morphPending = false;
-        lifecycle.connect(settings, 'changed', () => this._scheduleRefresh());
+        lifecycle.connect(settings, 'changed', (_settings, key) => this._scheduleRefresh(refreshAction(key)));
         lifecycle.connect(this._interfaceSettings, 'changed::color-scheme', () => this._scheduleRefresh());
         lifecycle.connect(this._interfaceSettings, 'changed::enable-animations', () => this._scheduleRefresh());
         this._adaptiveProvider?.refresh();
         this._lastPreset = settings.get_string('theme-preset');
     }
 
-    _refresh() {
+    _refresh(restart = true) {
         const nextPreset = this._settings?.get_string('theme-preset');
         this._morphPending = Boolean(this._lastPreset && nextPreset && this._lastPreset !== nextPreset);
         let config;
@@ -158,18 +159,23 @@ export class AuraRuntime {
             }
             return;
         }
+        if (!restart) return;
         const settings = this._settings;
         this.disable({preserveAdaptive: true});
         this._start(settings, config);
         this._lastPreset = settings.get_string('theme-preset');
     }
 
-    _scheduleRefresh() {
+    _scheduleRefresh(action = 'restart') {
+        if (action === 'none') return;
+        if (action === 'restart') this._refreshRequiresRestart = true;
         if (this._refreshSource)
             return;
         this._refreshSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._refreshSource = 0;
-            this._refresh();
+            const restart = this._refreshRequiresRestart;
+            this._refreshRequiresRestart = false;
+            this._refresh(restart);
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -179,6 +185,7 @@ export class AuraRuntime {
             return;
         GLib.source_remove(this._refreshSource);
         this._refreshSource = 0;
+        this._refreshRequiresRestart = false;
     }
 
     disable({preserveAdaptive = false} = {}) {

@@ -83,6 +83,10 @@ export class AuraFocusNotifications {
         const notifications = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
         let previousMode = settings.get_boolean('control-center-focus-mode');
         if (previousMode) notifications.set_boolean('show-banners', false);
+        lifecycle.add(() => {
+            if (settings.get_boolean('control-center-focus-mode'))
+                notifications.set_boolean('show-banners', settings.get_boolean('control-center-focus-restore-banners'));
+        });
         lifecycle.connect(settings, 'changed::control-center-focus-mode', () => {
             const active = settings.get_boolean('control-center-focus-mode');
             if (active && !previousMode) {

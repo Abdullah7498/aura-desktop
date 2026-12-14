@@ -49,6 +49,8 @@ Read [AGENTS.md](AGENTS.md) and [local Fedora testing instructions](docs/LOCAL_T
 
 Release checklist, recovery, customization, performance capture, and limitations are in `docs/INSTALLATION.md`, `docs/CUSTOMIZATION.md`, `docs/PERFORMANCE.md`, and `docs/KNOWN_LIMITATIONS.md`. This branch prepares a local `0.1.0-alpha` acceptance build; it does not publish a release.
 
+The consolidated integration review is in `docs/INTEGRATION_REPORT.md`. The `integration/aura-v0.1-alpha` branch contains the full Task 01–10 history and the Task 11 integration fixes.
+
 ```sh
 npm test
 npm run check

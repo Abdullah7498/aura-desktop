@@ -4,6 +4,8 @@ Aura Desktop runs as one native GNOME Shell 51 extension. It adds no daemon, net
 
 Runtime layers: extension entry point → AuraRuntime → GSettings layout/theme configuration → isolated ModuleManager modules → lifecycle scopes for signals, timers, chrome actors, and keybindings.
 
+Runtime setting changes are coalesced. Module-owned live values (such as notes, Focus state, Canvas order, and Spaces profiles) are validated without restarting unrelated actors; layout, module and appearance changes rebuild the runtime. Aura Safe snapshot writes do not trigger refresh. Native Shell runtime behavior still requires target-session testing.
+
 Modules start in isolated lifecycle scopes. A failed module is cleaned up and logged as structured JSON while other modules continue. Teardown runs in reverse order and attempts all cleanup actions.
 
 Seven built-in presets provide light and dark palettes. The theme validator checks declarative JSON, contrast, bounded dimensions, safe font names, shadow choices, and component-specific overrides. Imported values are never evaluated as code or CSS. ThemeEngine restores existing actor styles when disabled. Layout preferences remain separate from visual themes.

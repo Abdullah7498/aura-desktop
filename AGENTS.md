@@ -12,12 +12,15 @@
 - Never modify operating-system files, require root for normal operation, disable SELinux or GNOME compatibility checks, or evaluate/execute user-supplied theme code.
 - Route GNOME Shell 51-specific calls through `src/compat/`; validate adapters against the version-matched upstream Shell source.
 - Isolate module startup and teardown failures. Log structured errors and keep unrelated modules available.
+- Keep `src/core/refresh-policy.js` limited to settings handled by their active module through a change signal. Validate those settings on change; structural or theme changes still require a runtime rebuild.
+- Focus Mode must restore GNOME's prior notification banner preference when Aura is disabled, including during a configuration rebuild.
 
 ## Development workflow
 
 - Validate the GSettings schema with `glib-compile-schemas --strict --dry-run schemas`.
 - Run pure unit tests with `npm test` (Node.js built-in test runner).
 - Run `npm run check` for schema and JavaScript syntax checks where the required tools are installed.
+- Resolve every local ES module import during `npm run check`; do not assume Node syntax checking proves that Shell imports resolve at runtime.
 - For local GNOME integration and visual testing, follow `docs/LOCAL_TESTING.md` on Fedora 45. Cloud-only checks do not establish Shell, Wayland, GTK, graphics, or visual compatibility.
 - Build an installable bundle with `npm run package`; install only into the current user's extension directory using the scripts under `scripts/`.
 - Do not edit generated bundles by hand. Do not commit machine-local configuration or test artifacts.
