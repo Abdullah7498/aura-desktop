@@ -3,6 +3,7 @@
   "name": "Aura Desktop",
   "description": "A customizable, modular GNOME Shell desktop experience.",
   "version": 1,
+  "version-name": "0.1.0-alpha",
   "shell-version": ["51"],
   "settings-schema": "org.gnome.shell.extensions.aura-desktop",
   "gettext-domain": "aura-desktop"

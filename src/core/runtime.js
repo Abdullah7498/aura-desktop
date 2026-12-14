@@ -19,6 +19,7 @@ import {AuraSnap} from '../modules/snap.js';
 import {AuraSpaces} from '../modules/spaces.js';
 import {AuraCanvas, AuraContext, AuraFocus, AuraFocusNotifications, AuraEdge, AuraFlow, AuraMorph, AuraSafe, restoreSnapshot} from '../modules/task09.js';
 import {validateCanvas, validateContext, validateEdge, validateFlow} from './innovations-model.js';
+import {isValidShortcut} from './config.js';
 
 export class AuraRuntime {
     constructor(extension) {
@@ -55,6 +56,11 @@ export class AuraRuntime {
 
     _readConfiguration(settings) {
         const layout = validatedSettings(settings);
+        for (const [key, value] of [['canvas-shortcut', settings.get_strv('canvas-shortcut')[0] ?? ''],
+            ['focus-shortcut', settings.get_strv('focus-shortcut')[0] ?? ''],
+            ['edge-shortcut', settings.get_strv('edge-shortcut')[0] ?? '']]) {
+            if (!isValidShortcut(value)) throw new Error(`Invalid ${key} accelerator`);
+        }
         for (const [key, validate] of [['canvas-layout', validateCanvas], ['context-rules', validateContext],
             ['edge-config', validateEdge], ['flow-rules', validateFlow]]) {
             const checked = validate(settings.get_string(key));

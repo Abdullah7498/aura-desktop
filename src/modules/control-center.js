@@ -49,7 +49,7 @@ export class AuraControlCenter {
         headerBox.add_child(heading);
         const layoutButton = new St.Button({label: this._config.controlCenterLayout === 'expanded' ? 'Compact' : 'Expanded',
             can_focus: true, accessible_name: 'Change control center layout', style_class: 'button'});
-        layoutButton.connect('clicked', () => this._settings.set_string('control-center-layout',
+        this._lifecycle.connect(layoutButton, 'clicked', () => this._settings.set_string('control-center-layout',
             this._config.controlCenterLayout === 'expanded' ? 'compact' : 'expanded'));
         headerBox.add_child(layoutButton);
         header.add_child(headerBox);
@@ -84,7 +84,7 @@ export class AuraControlCenter {
         const button = new St.Button({label, can_focus: !disabled, reactive: !disabled,
             accessible_name: label, style_class: active ? 'button suggested-action' : 'button'});
         if (disabled) button.add_style_class_name('insensitive');
-        button.connect('clicked', callback);
+        this._lifecycle.connect(button, 'clicked', callback);
         row.box.add_child(button);
         return button;
     }
@@ -156,7 +156,7 @@ export class AuraControlCenter {
         const valueLabel = new St.Label({x_align: Clutter.ActorAlign.END, style_class: 'dim-label'});
         row.box.add_child(valueLabel);
         let syncing = false;
-        slider.connect('notify::value', () => { if (!syncing) setter(slider.value); });
+        this._lifecycle.connect(slider, 'notify::value', () => { if (!syncing) setter(slider.value); });
         const refresh = () => {
             const value = getter();
             slider.reactive = value !== null;
@@ -189,7 +189,7 @@ export class AuraControlCenter {
         for (const profile of ['power-saver', 'balanced', 'performance']) {
             const button = new St.Button({label: profile === 'power-saver' ? 'Saver' : profile,
                 can_focus: true, style_class: 'button'});
-            button.connect('clicked', () => this._services.choosePowerProfile(profile));
+            this._lifecycle.connect(button, 'clicked', () => this._services.choosePowerProfile(profile));
             holder.add_child(button); buttons.set(profile, button);
         }
         const unavailable = new St.Label({text: 'Unavailable', style_class: 'dim-label'});
@@ -237,7 +237,7 @@ export class AuraControlCenter {
         const makeButton = (icon, name, action) => {
             const button = new St.Button({child: new St.Icon({icon_name: icon}), accessible_name: name,
                 can_focus: true, style_class: 'button'});
-            button.connect('clicked', action); buttons.add_child(button); return button;
+            this._lifecycle.connect(button, 'clicked', action); buttons.add_child(button); return button;
         };
         makeButton('media-skip-backward-symbolic', 'Previous track', () => this._services.mediaStep('Previous'));
         const toggle = makeButton('media-playback-start-symbolic', 'Play or pause', () => this._services.toggleMedia());
@@ -269,7 +269,7 @@ export class AuraControlCenter {
         const options = new St.BoxLayout({x_expand: true}); row.box.add_child(options);
         for (const profile of ['lite', 'balanced', 'ultra']) {
             const button = new St.Button({label: profile[0].toUpperCase() + profile.slice(1), can_focus: true, style_class: 'button'});
-            button.connect('clicked', () => this._settings.set_string('performance-profile', profile));
+            this._lifecycle.connect(button, 'clicked', () => this._settings.set_string('performance-profile', profile));
             options.add_child(button);
         }
         const refresh = () => {

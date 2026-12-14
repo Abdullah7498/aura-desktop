@@ -216,6 +216,7 @@ export class ControlCenterServices {
 
     _watchMedia(lifecycle) {
         const bus = Gio.DBus.session;
+        lifecycle.add(() => this._disconnectMediaProxy());
         const id = bus.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus',
             'NameOwnerChanged', '/org/freedesktop/DBus', null, Gio.DBusSignalFlags.NONE,
             (_c, _sender, _path, _iface, _member, params) => {
@@ -264,7 +265,6 @@ export class ControlCenterServices {
                     this._mediaProxyName = requestedName;
                     const signal = proxy.connect('g-properties-changed', () => this._onChange('media'));
                     this._mediaProxySignal = signal;
-                    lifecycle.add(() => { try { proxy.disconnect(signal); } catch (_) {} });
                     this._onChange('media');
                 } catch (_) {
                     if (this._mediaName !== requestedName) {

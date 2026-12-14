@@ -1,4 +1,4 @@
-import {DEFAULTS, validateConfig} from './config.js';
+import {DEFAULTS, validateConfig, isValidShortcut} from './config.js';
 import {THEME_PRESETS} from './theme-presets.js';
 import {parseThemeJson} from './theme-config.js';
 import {validateCanvas, validateContext, validateEdge, validateFlow} from './innovations-model.js';
@@ -179,6 +179,10 @@ export function validateStudioValues(values) {
         errors.push('focus-duration must be an integer from 1 to 180');
     if (Object.hasOwn(values, 'morph-duration') && (values['morph-duration'] < 0 || values['morph-duration'] > 500))
         errors.push('morph-duration must be an integer from 0 to 500');
+    for (const key of ['canvas-shortcut', 'focus-shortcut', 'edge-shortcut']) {
+        if (Object.hasOwn(values, key) && (!Array.isArray(values[key]) || values[key].length !== 1 || !isValidShortcut(values[key][0])))
+            errors.push(`${key} must contain one valid GTK accelerator`);
+    }
     return {valid: errors.length === 0, errors};
 }
 

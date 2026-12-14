@@ -33,7 +33,7 @@ Lite mode targets under 30 MB of additional idle RAM and near-zero additional id
 - Per-user install, reversible uninstall, rollback, and local visual testing instructions.
 - GNOME Shell 51 compatibility adapters, per-module fault isolation, and centralized cleanup for signals, timers, actors, and keybindings.
 
-Visual layout editing and context-aware automation remain later milestones. Wallpaper accent extraction is implemented as an opt-in adaptive color feature. Real-time blur is not available in the native Shell renderer and has no control in Aura Studio. Ultra uses supported shadow and animation settings without blur.
+Wallpaper accent extraction is implemented as an opt-in adaptive color feature. Real-time blur is not available in the native Shell renderer and has no control in Aura Studio. Ultra uses supported shadow and animation settings without blur.
 
 Aura Island uses MPRIS, UPower, BlueZ, and GNOME Shell's existing audio, brightness, recording, and notification objects where available. Notification content and app identity are never read; generic notification activity is suppressed while the screen is locked. Downloads have no common progress API and are not shown. Device-specific availability depends on the active session services.
 
@@ -47,10 +47,13 @@ Dock and panel controls are in Preferences. The dock is shown on one selected mo
 
 Read [AGENTS.md](AGENTS.md) and [local Fedora testing instructions](docs/LOCAL_TESTING.md).
 
+Release checklist, recovery, customization, performance capture, and limitations are in `docs/INSTALLATION.md`, `docs/CUSTOMIZATION.md`, `docs/PERFORMANCE.md`, and `docs/KNOWN_LIMITATIONS.md`. This branch prepares a local `0.1.0-alpha` acceptance build; it does not publish a release.
+
 ```sh
 npm test
 npm run check
 npm run package
+scripts/package-rpm.sh  # optional; requires Fedora rpmbuild
 ```
 
 `npm run check` requires `glib-compile-schemas`. Install the packaged directory with `scripts/install.sh dist/aura-desktop@auradesktop.local`. The installer saves any replaced version to a timestamped backup. Use `scripts/uninstall.sh` for reversible removal and `scripts/rollback.sh BACKUP_DIR` to restore a backup. Changes are not installed automatically.

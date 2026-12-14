@@ -32,7 +32,22 @@ test('user installation, replacement backup, uninstall, and rollback are reversi
         const target = join(data, 'gnome-shell', 'extensions', uuid);
         run('scripts/install.sh', [source]);
         assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'new version');
+        await writeFile(join(fakeBin, 'gnome-extensions'), '#!/bin/sh\nexit 1\n', {mode: 0o755});
+        const blockedUninstall = spawnSync('bash', ['scripts/uninstall.sh'], {env, encoding: 'utf8'});
+        assert.notEqual(blockedUninstall.status, 0);
+        assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'new version',
+            'uninstall preserves the active files when disabling the extension fails');
+        await writeFile(join(fakeBin, 'gnome-extensions'), '#!/bin/sh\nexit 0\n', {mode: 0o755});
         await writeFile(join(target, 'extension.js'), 'previous version');
+        const realMv = spawnSync('which', ['mv'], {encoding: 'utf8'}).stdout.trim();
+        await writeFile(join(fakeBin, 'mv'), `#!/bin/sh\ncount_file="$XDG_DATA_HOME/mv-count"\ncount=$(cat "$count_file" 2>/dev/null || echo 0)\ncount=$((count + 1))\nprintf '%s' "$count" > "$count_file"\nif [ "$count" = "$AURA_TEST_FAIL_MV_AT" ]; then exit 91; fi\nexec "$AURA_TEST_REAL_MV" "$@"\n`, {mode: 0o755});
+        await rm(join(data, 'mv-count'), {force: true});
+        const failedReplacement = spawnSync('bash', ['scripts/install.sh', source], {env: {...env,
+            AURA_TEST_REAL_MV: realMv, AURA_TEST_FAIL_MV_AT: '2'}, encoding: 'utf8'});
+        assert.notEqual(failedReplacement.status, 0);
+        assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'previous version',
+            'failed replacement restores the prior installation');
+        await rm(join(fakeBin, 'mv'));
         const installOutput = run('scripts/install.sh', [source]);
         const previousBackup = installOutput.match(/Previous installation backed up to: (.+)/)?.[1];
         assert.ok(previousBackup);

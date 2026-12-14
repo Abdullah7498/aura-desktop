@@ -16,6 +16,7 @@ export class AuraIsland {
         this._config = config;
         this._settings = settings;
         this._model = new IslandActivityModel();
+        this._renderLifecycle = new Lifecycle();
         this._expirations = new Map();
         this._expanded = false;
         this._timerDeadline = 0;
@@ -32,11 +33,12 @@ export class AuraIsland {
         lifecycle.add(() => this._root.destroy());
         Shell51.addChrome(lifecycle, this._root, {affectsStruts: false});
         Shell51.addKeybinding(lifecycle, settings, 'toggle-island', () => this._toggleExpanded());
-        this._root.connect('button-press-event', (_actor, event) => {
+        lifecycle.add(() => this._renderLifecycle.dispose());
+        lifecycle.connect(this._root, 'button-press-event', (_actor, event) => {
             if (event.get_source() !== this._root) return Clutter.EVENT_PROPAGATE;
             this._toggleExpanded(); return Clutter.EVENT_STOP;
         });
-        this._root.connect('key-press-event', (_actor, event) => {
+        lifecycle.connect(this._root, 'key-press-event', (_actor, event) => {
             if (event.get_key_symbol() === Clutter.KEY_Escape && this._expanded) {
                 this._setExpanded(false); return Clutter.EVENT_STOP;
             }
@@ -96,6 +98,8 @@ export class AuraIsland {
     }
 
     _render() {
+        this._renderLifecycle.dispose();
+        this._renderLifecycle = new Lifecycle();
         const activities = this._model.activities;
         const item = activities[0];
         this._header.destroy_all_children();
@@ -138,7 +142,7 @@ export class AuraIsland {
     _button(iconName, label, callback) {
         const button = new St.Button({child: new St.Icon({icon_name: iconName, icon_size: 16}),
             accessible_name: label, can_focus: true, reactive: true, style_class: 'aura-island-action'});
-        button.connect('clicked', callback);
+        this._renderLifecycle.connect(button, 'clicked', callback);
         this._header.add_child(button);
     }
 

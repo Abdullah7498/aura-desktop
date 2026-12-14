@@ -181,6 +181,7 @@ test('Studio validates, profiles, and restores Aura innovation settings safely',
     assert.equal(validateStudioValues({'flow-rules': '{"version":1,"rules":[{"when":"window-focused","action":"shell","value":"id"}]}'}).valid, false);
     assert.equal(validateStudioValues({'edge-config': '{"version":1,"edge":"left","shortcuts":[{"appId":"x.desktop","label":"x","command":"run"}]}'}).valid, false);
     assert.equal(validateStudioValues({'morph-duration': 501}).valid, false);
+    assert.equal(validateStudioValues({'focus-shortcut': ['bad key']}).valid, false);
     const profile = parseProfilesJson(saveProfile('', 'Focus', readStudioValues(settings)));
     assert.equal(profile.valid, true, profile.errors.join('; '));
     assert.equal(profile.value.profiles[0].values['focus-duration'], 25);

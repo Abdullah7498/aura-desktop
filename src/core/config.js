@@ -92,6 +92,7 @@ export const DEFAULTS = Object.freeze({
 });
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+export const isValidShortcut = value => typeof value === 'string' && /^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value);
 
 export function validateConfig(input) {
     const errors = [];
@@ -189,8 +190,7 @@ export function validateConfig(input) {
     if (typeof value.commandEnabled !== 'boolean' || typeof value.commandAnimations !== 'boolean' ||
         typeof value.commandFileSearch !== 'boolean')
         errors.push('Command enable, animation, and file search flags must be booleans');
-    if (typeof value.commandShortcut !== 'string' ||
-        !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value.commandShortcut))
+    if (!isValidShortcut(value.commandShortcut))
         errors.push('commandShortcut must be a valid accelerator string');
     if (!Number.isInteger(value.commandWidth) || value.commandWidth < 480 || value.commandWidth > 900)
         errors.push('commandWidth must be an integer from 480 to 900');
@@ -216,7 +216,7 @@ export function validateConfig(input) {
         errors.push('widgetSampleInterval must be an integer from 2 to 30 seconds');
     if (typeof value.widgetNotes !== 'string' || value.widgetNotes.length > 8192 || value.widgetNotes.includes('\0'))
         errors.push('widgetNotes must be local text no longer than 8 KiB');
-    if (typeof value.widgetEditShortcut !== 'string' || !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value.widgetEditShortcut))
+    if (!isValidShortcut(value.widgetEditShortcut))
         errors.push('widgetEditShortcut must be a valid accelerator string');
     if (typeof value.snapEnabled !== 'boolean' || typeof value.snapAutoTile !== 'boolean')
         errors.push('Snap enable and auto-tile flags must be booleans');

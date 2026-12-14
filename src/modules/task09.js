@@ -6,6 +6,7 @@ import Main from 'resource:///org/gnome/shell/ui/main.js';
 import {DEFAULT_CANVAS, validateCanvas, validateContext, validateEdge, validateFlow, makeSnapshot, validateSnapshot} from '../core/innovations-model.js';
 import * as Shell51 from '../compat/shell51.js';
 import {findSpacesProfile} from '../core/spaces-model.js';
+import {Lifecycle} from '../core/lifecycle.js';
 
 const safeConfig = settings => {
     const values = {};
@@ -19,7 +20,8 @@ const safeConfig = settings => {
 
 export class AuraCanvas {
     constructor(lifecycle, theme, settings) {
-        this._theme = theme; this._settings = settings;
+        this._lifecycle = lifecycle; this._theme = theme; this._settings = settings; this._renderScope = null;
+        lifecycle.add(() => this._renderScope?.dispose());
         Shell51.addKeybinding(lifecycle, settings, 'canvas-shortcut', () => this._toggle());
         lifecycle.add(() => this._root?.destroy());
         this._root = new St.BoxLayout({vertical: true, style_class: 'aura-canvas', visible: false, reactive: true,
@@ -40,18 +42,21 @@ export class AuraCanvas {
     }
     _toggle(force) { this._root.visible = force ?? !this._root.visible; }
     _render() {
+        this._renderScope?.dispose();
+        this._renderScope = new Lifecycle();
         this._cards.destroy_all_children();
         const parsed = validateCanvas(this._settings.get_string('canvas-layout'));
         const ids = parsed.valid ? parsed.value.components : DEFAULT_CANVAS.components;
         ids.forEach((id, index) => {
             const card = new St.BoxLayout({vertical: true, style_class: 'aura-canvas-card'});
             this._theme.styleWidget(card, {});
+            this._renderScope.add(() => this._theme.reset(card));
             card.add_child(new St.Label({text: id.replaceAll('-', ' ').replace(/\b\w/g, c => c.toUpperCase())}));
             const controls = new St.BoxLayout();
             for (const [label, delta] of [['←', -1], ['→', 1]]) {
                 const button = new St.Button({label, can_focus: true, accessible_name: `${delta < 0 ? 'Move earlier' : 'Move later'} ${id}`});
                 button.reactive = (index + delta >= 0 && index + delta < ids.length);
-                button.connect('clicked', () => {
+                this._renderScope.connect(button, 'clicked', () => {
                     const next = [...ids]; const target = index + delta; [next[index], next[target]] = [next[target], next[index]];
                     this._settings.set_string('canvas-layout', JSON.stringify({version: 1, components: next}));
                 }); controls.add_child(button);
@@ -119,7 +124,9 @@ export class AuraContext {
 
 export class AuraEdge {
     constructor(lifecycle, theme, settings) {
-        this._theme = theme; this._settings = settings; this._panel = null;
+        this._lifecycle = lifecycle; this._theme = theme; this._settings = settings; this._panel = null;
+        this._renderScope = null;
+        lifecycle.add(() => this._renderScope?.dispose());
         Shell51.addKeybinding(lifecycle, settings, 'edge-shortcut', () => this._panel.visible ? this._hide() : this._show());
         const sensor = new St.Widget({reactive: true, track_hover: true, width: 4, style_class: 'aura-edge-sensor'});
         Shell51.addChrome(lifecycle, sensor, {affectsInputRegion: true});
@@ -133,11 +140,11 @@ export class AuraEdge {
     _build() {
         this._panel = new St.BoxLayout({vertical: true, style_class: 'aura-edge-panel', visible: false, reactive: true, track_hover: true});
         this._theme.styleCommand(this._panel, {});
-        lifecycle.add(() => this._theme.reset(this._panel));
+        this._lifecycle.add(() => this._theme.reset(this._panel));
         Main.uiGroup.add_child(this._panel);
         this._render();
-        lifecycle.connect(this._panel, 'notify::hover', () => { if (!this._panel.hover) this._hide(); });
-        lifecycle.connect(this._panel, 'key-press-event', (_actor, event) => {
+        this._lifecycle.connect(this._panel, 'notify::hover', () => { if (!this._panel.hover) this._hide(); });
+        this._lifecycle.connect(this._panel, 'key-press-event', (_actor, event) => {
             if (event.get_key_symbol() === Clutter.KEY_Escape) { this._hide(); return Clutter.EVENT_STOP; }
             return Clutter.EVENT_PROPAGATE;
         });
@@ -151,12 +158,14 @@ export class AuraEdge {
     _show() { this._panel.visible = true; this._panel.grab_key_focus(); }
     _hide() { if (this._panel) this._panel.visible = false; }
     _render() {
+        this._renderScope?.dispose();
+        this._renderScope = new Lifecycle();
         this._panel.destroy_all_children();
         const parsed = validateEdge(this._settings.get_string('edge-config'));
         if (!parsed.valid) return;
         for (const item of parsed.value.shortcuts) {
             const button = new St.Button({label: item.label, can_focus: true});
-            button.connect('clicked', () => { Shell51.appSystem().lookup_app(item.appId)?.activate(); this._hide(); });
+            this._renderScope.connect(button, 'clicked', () => { Shell51.appSystem().lookup_app(item.appId)?.activate(); this._hide(); });
             this._panel.add_child(button);
         }
     }

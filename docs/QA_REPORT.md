@@ -1,0 +1,36 @@
+# Aura Desktop 0.1.0-alpha QA report
+
+## Scope and result
+
+This report covers repository checks in Codex Cloud and source inspection. It is not a Fedora GNOME runtime sign-off. No public release is made from this branch.
+
+### Cloud-verified
+
+- `npm test`: 61 tests pass, including configuration/theme/automation validation, lifecycle/module behavior, and successful and failed install/uninstall recovery paths.
+- `npm run check`: JavaScript syntax, install/uninstall/rollback/RPM shell syntax, Python benchmark syntax, and strict GSettings schema validation pass.
+- `npm run package`: creates the extension directory and ZIP.
+- Shell source references are checked against cached GNOME Shell 51.1 and Mutter 51.1 source. These checks establish that referenced APIs exist in the target source, not that GJS behavior works in the target session.
+- Security scan: no `eval`, dynamic Function construction, shell execution of search input, or outbound telemetry found. GNOME Control Center launches use a fixed panel allowlist; Flow and theme JSON use schema validation and do not execute imported content.
+- Installer failure tests verify previous installation recovery; uninstall tests verify files remain installed when extension disable fails.
+- `scripts/benchmark.py --help` runs. The script has not collected target desktop measurements.
+
+### Fixed during this audit
+
+- Fixed Aura Edge initialization using an undefined `lifecycle` binding; setup is now owned by the module scope, so the optional panel can start and clean up.
+- Replaced accumulating widget render signal scopes with one disposable scope per widget render.
+- Replaced accumulating MPRIS proxy cleanup closures with one cleanup for the current media proxy.
+- Scoped transient Island, Canvas, and Edge render signals, and centralized Control Center UI signal cleanup.
+- Validated Canvas, Focus, and Edge accelerators during runtime configuration reads so malformed external settings cannot silently register invalid keybindings.
+- Made failed installation replacement restore its prior directory; made uninstallation stop safely when extension disable fails.
+
+### Not verified here
+
+The Cloud image has no `gjs`, `gnome-shell`, or `rpmbuild` executable and is not Fedora 45 GNOME Shell 51.1 Wayland. Therefore the following need the target workstation:
+
+- Enabling/disabling under GNOME Shell, preferences-window behavior, GJS introspection, signal timing, actor stacking, keyboard navigation, contrast, reduced-motion behavior, fractional scaling, and multi-monitor interaction.
+- D-Bus/session services and hardware controls: UPower, MPRIS, BlueZ, NetworkManager, power profiles, brightness, audio, notifications, screen recording, and permissions.
+- Focus banner restoration, recovery from actual invalid GSettings edits, third-party extension conflicts, clean repeated Shell enable/disable cycles, and compositor stability.
+- Lite-mode PSS/RSS and idle CPU targets, per-module overhead, real session enable/disable trends, GPU load, and perceived animation smoothness/frame pacing.
+- Building/installing/removing the RPM. `scripts/package-rpm.sh` was invoked and stopped as designed because `rpmbuild` is not installed in Cloud. The spec uses `License: NOASSERTION`; public redistribution requires license and RPM policy review.
+
+See `docs/LOCAL_TESTING.md` and `docs/PERFORMANCE.md` for the target acceptance procedure. Record captured output and actual Fedora/GNOME/GJS/session versions before changing any status in this report.

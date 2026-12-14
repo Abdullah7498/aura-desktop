@@ -10,7 +10,10 @@ if [[ ! -e "$target" ]]; then
   exit 0
 fi
 if command -v gnome-extensions >/dev/null; then
-  gnome-extensions disable "$uuid" || echo 'Could not disable in the current session; log out before removing the backup.' >&2
+  if ! gnome-extensions disable "$uuid"; then
+    echo 'Could not disable Aura Desktop; leaving its installed files in place.' >&2
+    exit 1
+  fi
 fi
 mkdir -p "$backup_root"
 backup="$backup_root/$(date -u +%Y%m%dT%H%M%SZ)-uninstalled"

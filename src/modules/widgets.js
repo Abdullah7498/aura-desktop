@@ -15,6 +15,7 @@ export class AuraWidgets {
     constructor(lifecycle, theme, config, settings) {
         this._lifecycle = lifecycle; this._theme = theme; this._config = config; this._settings = settings;
         this._widgets = new Map(); this._editMode = false;
+        this._widgetScopes = new Map();
         this._calendarDate = new Date(); this._resourceSource = 0; this._clockSource = 0;
         this._lastDateStamp = new Date().toDateString();
         this._lastCpu = null; this._lastResourceAt = 0; this._cpu = null; this._memory = null;
@@ -48,6 +49,8 @@ export class AuraWidgets {
             if (this._clockSource) GLib.source_remove(this._clockSource);
             this._resourceSource = this._clockSource = 0;
             this._mediaScope?.dispose();
+            for (const scope of this._widgetScopes.values()) scope.dispose();
+            this._widgetScopes.clear();
         });
         this._build();
         if (config.widgetIds.includes('battery')) this._watchBattery(lifecycle);
@@ -96,13 +99,13 @@ export class AuraWidgets {
     _attachDrag(id, handle, resizing) {
         const action = new Clutter.DragAction();
         let start = null, offsetX = 0, offsetY = 0;
-        action.connect('drag-begin', () => {
+        this._lifecycle.connect(action, 'drag-begin', () => {
             if (!this._editMode) return;
             const widget = this._layoutMap[id];
             start = {...widget};
             offsetX = offsetY = 0;
         });
-        action.connect('drag-motion', (_action, actor, dx, dy) => {
+        this._lifecycle.connect(action, 'drag-motion', (_action, actor, dx, dy) => {
             if (!this._editMode || !start) return;
             const monitor = Shell51.primaryMonitor();
             offsetX += dx; offsetY += dy;
@@ -118,7 +121,7 @@ export class AuraWidgets {
             this._layoutMap[id] = rect;
             this._position(id);
         });
-        action.connect('drag-end', () => {
+        this._lifecycle.connect(action, 'drag-end', () => {
             if (!this._editMode || !start) return;
             start = null;
             this._settings.set_string('widget-layout', JSON.stringify({version: 1, widgets: this._layoutMap}));
@@ -158,14 +161,17 @@ export class AuraWidgets {
     _renderWidget(id) {
         const item = this._widgets.get(id);
         if (!item) return;
+        this._widgetScopes.get(id)?.dispose();
+        const scope = new Lifecycle();
+        this._widgetScopes.set(id, scope);
         item.body.destroy_all_children();
         switch (id) {
         case 'clock': this._renderClock(item); break;
-        case 'calendar': this._renderCalendar(item); break;
+        case 'calendar': this._renderCalendar(item, scope); break;
         case 'battery': this._renderBattery(item); break;
         case 'cpu': case 'memory': this._renderResource(id, item); break;
-        case 'media': this._renderMedia(item); break;
-        case 'notes': this._renderNotes(item); break;
+        case 'media': this._renderMedia(item, scope); break;
+        case 'notes': this._renderNotes(item, scope); break;
         case 'focus': this._renderFocus(item); break;
         }
     }
@@ -182,15 +188,15 @@ export class AuraWidgets {
         this._label(item, 'clock-date', now.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'}), 'aura-widget-clock-date');
     }
 
-    _renderCalendar(item) {
+    _renderCalendar(item, scope) {
         const year = this._calendarDate.getFullYear(), month = this._calendarDate.getMonth();
         const header = new St.BoxLayout({x_expand: true});
         const prev = new St.Button({label: '‹', accessible_name: 'Previous month', can_focus: true});
         const next = new St.Button({label: '›', accessible_name: 'Next month', can_focus: true});
         const title = new St.Label({text: this._calendarDate.toLocaleDateString([], {month: 'long', year: 'numeric'}),
             x_expand: true, x_align: Clutter.ActorAlign.CENTER});
-        this._lifecycle.connect(prev, 'clicked', () => { this._calendarDate.setMonth(month - 1); this._renderWidget('calendar'); });
-        this._lifecycle.connect(next, 'clicked', () => { this._calendarDate.setMonth(month + 1); this._renderWidget('calendar'); });
+        scope.connect(prev, 'clicked', () => { this._calendarDate.setMonth(month - 1); this._renderWidget('calendar'); });
+        scope.connect(next, 'clicked', () => { this._calendarDate.setMonth(month + 1); this._renderWidget('calendar'); });
         header.add_child(prev); header.add_child(title); header.add_child(next); item.body.add_child(header);
         const first = new Date(year, month, 1);
         const offset = (first.getDay() + 6) % 7;
@@ -223,25 +229,25 @@ export class AuraWidgets {
         this._label(item, id, value === null ? 'Waiting for sample…' : value, 'aura-widget-value');
     }
 
-    _renderMedia(item) {
+    _renderMedia(item, scope) {
         const metadata = this._mpris?.get_cached_property('Metadata')?.deep_unpack();
         const title = metadata?.['xesam:title']?.deep_unpack?.() ?? 'No media playing';
         const artist = metadata?.['xesam:artist']?.deep_unpack?.()?.join(', ') ?? '';
         item.body.add_child(new St.Label({text: title, x_expand: true, style_class: 'aura-widget-value'}));
         if (artist) item.body.add_child(new St.Label({text: artist, x_expand: true, style_class: 'dim-label'}));
         const controls = new St.BoxLayout({x_expand: true});
-        const previous = this._mediaButton('media-skip-backward-symbolic', 'Previous', 'Previous');
+        const previous = this._mediaButton(scope, 'media-skip-backward-symbolic', 'Previous', 'Previous');
         const playing = this._mpris?.get_cached_property('PlaybackStatus')?.deep_unpack() === 'Playing';
-        const toggle = this._mediaButton(playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic', 'Play or pause', 'PlayPause');
-        const next = this._mediaButton('media-skip-forward-symbolic', 'Next', 'Next');
+        const toggle = this._mediaButton(scope, playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic', 'Play or pause', 'PlayPause');
+        const next = this._mediaButton(scope, 'media-skip-forward-symbolic', 'Next', 'Next');
         controls.add_child(previous); controls.add_child(toggle); controls.add_child(next); item.body.add_child(controls);
     }
 
-    _mediaButton(iconName, label, method) {
+    _mediaButton(scope, iconName, label, method) {
         const button = new St.Button({child: new St.Icon({icon_name: iconName, icon_size: 16}),
             accessible_name: label, can_focus: true, reactive: true});
         button.sensitive = !!this._mpris;
-        this._lifecycle.connect(button, 'clicked', () => {
+        scope.connect(button, 'clicked', () => {
             const proxy = this._mpris;
             proxy?.call(method, null, Gio.DBusCallFlags.NONE, 1500,
                 this._proxyCancel, (_proxy, result) => { try { proxy.call_finish(result); } catch (_) {} });
@@ -249,11 +255,11 @@ export class AuraWidgets {
         return button;
     }
 
-    _renderNotes(item) {
+    _renderNotes(item, scope) {
         const entry = new St.Entry({text: this._settings.get_string('widget-notes'),
             hint_text: 'Write a private local note…', accessible_name: 'Aura local notes', x_expand: true});
         const save = new St.Button({label: 'Save note', can_focus: true, accessible_name: 'Save local note'});
-        this._lifecycle.connect(save, 'clicked', () => this._settings.set_string('widget-notes', entry.get_text().slice(0, 8192)));
+        scope.connect(save, 'clicked', () => this._settings.set_string('widget-notes', entry.get_text().slice(0, 8192)));
         item.body.add_child(entry); item.body.add_child(save);
     }
 

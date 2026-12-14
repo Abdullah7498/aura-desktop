@@ -29,3 +29,15 @@ if (shell.error || shell.status !== 0) {
     process.exit(shell.status ?? 1);
 }
 console.log('Syntax OK: install, uninstall, and rollback scripts');
+const rpmShell = spawnSync('bash', ['-n', 'scripts/package-rpm.sh'], {stdio: 'inherit'});
+if (rpmShell.error || rpmShell.status !== 0) {
+    console.error('RPM packaging script syntax check failed.');
+    process.exit(rpmShell.status ?? 1);
+}
+const python = spawnSync('python3', ['-c', "import ast, pathlib; ast.parse(pathlib.Path('scripts/benchmark.py').read_text())"],
+    {stdio: 'inherit'});
+if (python.error || python.status !== 0) {
+    console.error('Performance benchmark script syntax check failed.');
+    process.exit(python.status ?? 1);
+}
+console.log('Syntax OK: RPM packaging and Python benchmark scripts');

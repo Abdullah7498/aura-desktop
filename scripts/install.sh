@@ -14,7 +14,13 @@ backup_root="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/aura-desktop-backu
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$base" "$backup_root"
 stage=$(mktemp -d "$base/.aura-install.XXXXXX")
-cleanup() { rm -rf -- "$stage"; }
+backup=''
+cleanup() {
+  rm -rf -- "$stage"
+  if [[ -n "$backup" && -e "$backup" && ! -e "$target" ]]; then
+    mv -- "$backup" "$target" || echo "Automatic recovery failed; restore manually from: $backup" >&2
+  fi
+}
 trap cleanup EXIT
 cp -a "$source_dir/." "$stage/"
 glib-compile-schemas --strict "$stage/schemas"
@@ -25,6 +31,7 @@ if [[ -e "$target" ]]; then
   echo "Previous installation backed up to: $backup"
 fi
 mv -- "$stage" "$target"
+backup=''
 trap - EXIT
 echo "Installed to: $target"
 echo "Enable with: gnome-extensions enable $uuid"
