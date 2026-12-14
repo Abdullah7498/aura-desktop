@@ -45,7 +45,7 @@ Dock and panel controls are in Preferences. The dock is shown on one selected mo
 
 ## Development
 
-Read [AGENTS.md](AGENTS.md) and [local Fedora testing instructions](docs/LOCAL_TESTING.md).
+Read [AGENTS.md](AGENTS.md), the [owner installation guide](docs/OWNER_INSTALL.md), and [local Fedora testing instructions](docs/LOCAL_TESTING.md).
 
 Release checklist, recovery, customization, performance capture, and limitations are in `docs/INSTALLATION.md`, `docs/CUSTOMIZATION.md`, `docs/PERFORMANCE.md`, and `docs/KNOWN_LIMITATIONS.md`. This branch prepares a local `0.1.0-alpha` acceptance build; it does not publish a release.
 
