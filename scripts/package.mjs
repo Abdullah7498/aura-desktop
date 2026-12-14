@@ -12,7 +12,7 @@ const staged = `${temporary}/${uuid}`;
 const stagedZip = `${uuid}.zip`;
 try {
     await mkdir(staged, {recursive: true});
-    for (const path of ['metadata.json', 'extension.js', 'prefs.js', 'src', 'schemas', 'assets'])
+    for (const path of ['metadata.json', 'extension.js', 'prefs.js', 'stylesheet.css', 'src', 'schemas', 'assets'])
         await cp(path, `${staged}/${path}`, {recursive: true});
     await writeFile(`${staged}/INSTALL_INFO`, marker);
     const zip = spawnSync('zip', ['-qr', stagedZip, uuid], {cwd: temporary, stdio: 'inherit'});

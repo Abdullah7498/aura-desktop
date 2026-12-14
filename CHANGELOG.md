@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha visual refinement
+
+- Added an Aura-scoped native Shell stylesheet with hover, selected and focus states; included it in ZIP and RPM build inputs.
+- Refined Dock margins and a shared token-styled tooltip; rounded the floating Panel and Studio preset swatches.
+- Added Island activity icons and text truncation, and Command result truncation.
+- Honored theme motion overrides and GNOME reduced motion across Island and Control Center.
+
 ## 0.1.0-alpha integration review
 
 - Consolidated Task 01–10 history on `integration/aura-v0.1-alpha`.

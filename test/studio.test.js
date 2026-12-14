@@ -279,5 +279,15 @@ test('performance profile values remain individually overridable and honor reduc
         performanceAnimationDuration: 300, performanceShadowMode: 'on'});
     assert.equal(override.components.panel.animationDuration, 0);
     assert.equal(override.components.dock.shadow, 'subtle');
+    const customDocument = structuredClone(THEME_PRESETS.signature);
+    customDocument.tokens.animationDuration = 210;
+    customDocument.components.dock.animationDuration = 320;
+    const custom = applyPerformanceSettings(resolveTheme(customDocument), {performanceProfile: 'lite',
+        performanceAnimationDuration: -1, performanceShadowMode: 'profile'});
+    assert.equal(custom.components.panel.animationDuration, 210);
+    assert.equal(custom.components.dock.animationDuration, 320);
+    const reduced = applyPerformanceSettings(resolveTheme(customDocument, {reducedMotion: true}), {
+        performanceProfile: 'ultra', performanceAnimationDuration: 300, performanceShadowMode: 'profile'});
+    assert.equal(reduced.components.dock.animationDuration, 0);
     assert.equal(validateStudioValues({'performance-profile': 'unknown'}).valid, false);
 });
