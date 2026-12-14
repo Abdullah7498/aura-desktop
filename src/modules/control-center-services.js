@@ -49,25 +49,8 @@ export class ControlCenterServices {
             [this.nightLight, 'changed::night-light-enabled', 'night-light'],
             [settings, 'changed::performance-profile', 'performance'],
         ]) lifecycle.connect(object, signal, () => this._onChange(control));
-        this._lastFocusMode = settings.get_boolean('control-center-focus-mode');
-        if (this._lastFocusMode)
-            this.notifications.set_boolean('show-banners', false);
-        lifecycle.connect(settings, 'changed::control-center-focus-mode', () => {
-            const active = settings.get_boolean('control-center-focus-mode');
-            if (active && !this._lastFocusMode) {
-                settings.set_boolean('control-center-focus-restore-banners', this.notifications.get_boolean('show-banners'));
-                this.notifications.set_boolean('show-banners', false);
-            } else if (!active && this._lastFocusMode) {
-                this.notifications.set_boolean('show-banners', settings.get_boolean('control-center-focus-restore-banners'));
-            }
-            this._lastFocusMode = active;
-            this._onChange('focus');
-        });
-        lifecycle.connect(this.notifications, 'changed::show-banners', () => {
-            if (settings.get_boolean('control-center-focus-mode') && this.notifications.get_boolean('show-banners'))
-                this.notifications.set_boolean('show-banners', false);
-            this._onChange('do-not-disturb');
-        });
+        lifecycle.connect(settings, 'changed::control-center-focus-mode', () => this._onChange('focus'));
+        lifecycle.connect(this.notifications, 'changed::show-banners', () => this._onChange('do-not-disturb'));
 
         this._watchNetwork(lifecycle);
         this._watchBluetooth(lifecycle);

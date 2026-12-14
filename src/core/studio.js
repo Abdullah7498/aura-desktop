@@ -1,6 +1,7 @@
 import {DEFAULTS, validateConfig} from './config.js';
 import {THEME_PRESETS} from './theme-presets.js';
 import {parseThemeJson} from './theme-config.js';
+import {validateCanvas, validateContext, validateEdge, validateFlow} from './innovations-model.js';
 
 export const STUDIO_SETTING_TYPES = Object.freeze({
     'dock-position': 'int', 'dock-layout': 'string', 'dock-monitor': 'int',
@@ -42,6 +43,11 @@ export const STUDIO_SETTING_TYPES = Object.freeze({
     'snap-top-left': 'strv', 'snap-top-right': 'strv', 'snap-bottom-left': 'strv', 'snap-bottom-right': 'strv',
     'snap-float': 'strv',
     'spaces-enabled': 'boolean', 'spaces-profiles': 'string', 'spaces-active-profile': 'string',
+    'canvas-enabled': 'boolean', 'canvas-layout': 'string', 'canvas-shortcut': 'strv',
+    'context-enabled': 'boolean', 'context-auto-switch': 'boolean', 'context-rules': 'string',
+    'focus-enabled': 'boolean', 'focus-duration': 'int', 'focus-hide-widgets': 'boolean', 'focus-shortcut': 'strv',
+    'edge-enabled': 'boolean', 'edge-shortcut': 'strv', 'edge-config': 'string', 'flow-enabled': 'boolean', 'flow-rules': 'string',
+    'morph-enabled': 'boolean', 'morph-duration': 'int', 'safe-enabled': 'boolean',
 });
 
 export const PROFILE_SETTING_KEYS = Object.freeze(
@@ -162,6 +168,17 @@ export function validateStudioValues(values) {
         if (!parsed.valid)
             errors.push(...parsed.errors.map(error => `profiles-json: ${error}`));
     }
+    for (const [key, validate] of [['canvas-layout', validateCanvas], ['context-rules', validateContext],
+        ['edge-config', validateEdge], ['flow-rules', validateFlow]]) {
+        if (Object.hasOwn(values, key)) {
+            const result = validate(values[key]);
+            if (!result.valid) errors.push(...result.errors.map(error => `${key}: ${error}`));
+        }
+    }
+    if (Object.hasOwn(values, 'focus-duration') && (values['focus-duration'] < 1 || values['focus-duration'] > 180))
+        errors.push('focus-duration must be an integer from 1 to 180');
+    if (Object.hasOwn(values, 'morph-duration') && (values['morph-duration'] < 0 || values['morph-duration'] > 500))
+        errors.push('morph-duration must be an integer from 0 to 500');
     return {valid: errors.length === 0, errors};
 }
 

@@ -13,6 +13,7 @@ import {CONTROL_CENTER_CONTROLS, validateControlCenterLayouts, saveControlCenter
 import {validateCommandDocument} from './src/core/command-model.js';
 import {WIDGET_IDS, validateWidgetLayout} from './src/core/widgets-model.js';
 import {validateSpacesDocument} from './src/core/spaces-model.js';
+import {validateCanvas, validateContext, validateEdge, validateFlow} from './src/core/innovations-model.js';
 
 const PRESET_LABELS = {
     signature: 'Aura Signature', glass: 'Aura Glass', mono: 'Aura Mono',
@@ -99,7 +100,7 @@ function makeGroup(page, title, description = '') {
 function chooseJsonFile(window, action, title, acceptLabel, callback) {
     const chooser = Gtk.FileChooserNative.new(title, window, action, acceptLabel, 'Cancel');
     if (action === Gtk.FileChooserAction.SAVE)
-        chooser.set_current_name('aura-spaces.json');
+        chooser.set_current_name(`${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`);
     chooser.connect('response', (_dialog, response) => {
         if (response === Gtk.ResponseType.ACCEPT) {
             const file = chooser.get_file();
@@ -1102,11 +1103,89 @@ export default class AuraPreferences extends ExtensionPreferences {
         addSwitch(enabledModules, {settings, history, key: 'widgets-enabled', title: 'Aura Widgets', subtitle: 'Clock, calendar, battery, resources, media, notes, and focus widgets.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'snap-enabled', title: 'Aura Snap', subtitle: 'Keyboard-driven Mutter window placement and optional auto-tiling.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'spaces-enabled', title: 'Aura Spaces', subtitle: 'Workspace profiles, app groups, and placement rules.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'canvas-enabled', title: 'Aura Canvas', subtitle: 'Keyboard-driven layout preview and component ordering.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'context-enabled', title: 'Aura Context', subtitle: 'Application and workspace profile associations.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'focus-enabled', title: 'Aura Focus', subtitle: 'Shortcut-controlled notification focus sessions.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'edge-enabled', title: 'Aura Edge', subtitle: 'Hidden edge panel for configured app shortcuts.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'flow-enabled', title: 'Aura Flow', subtitle: 'Safe event-to-action desktop automations.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'morph-enabled', title: 'Aura Morph', subtitle: 'Short appearance transitions when built-in themes change.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'safe-enabled', title: 'Aura Safe', subtitle: 'Keep and restore a last-known-good configuration snapshot.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'adaptive-accent', title: 'Adaptive Colors', subtitle: 'Extract a local wallpaper accent only when the wallpaper changes.', status: status.modules});
-        const futureModules = makeGroup(modules, 'Not available yet');
-        for (const title of ['Smart Window Management']) {
-            const row = makeActionRow(futureModules, title, 'Not implemented in this milestone.');
-            row.sensitive = false;
+        const innovations = makePage(window, 'Innovations', 'applications-system-symbolic', 'Configure Aura’s original productivity modules. Imported JSON is validated and never executed.');
+        const canvasGroup = makeGroup(innovations, 'Aura Canvas');
+        makeActionRow(canvasGroup, 'Layout preview', 'Open the visual preview with Super + Shift + C. Reorder supported surfaces there; open the Widgets editor to move and resize widget cards.');
+        status.innovations = addStatus(canvasGroup);
+        addAccelRow(canvasGroup, 'canvas-shortcut', 'Canvas shortcut');
+        addJsonEditor(canvasGroup, 'canvas-layout', 'Component arrangement', validateCanvas, 'Move supported components in Canvas preview.');
+
+        const contextGroup = makeGroup(innovations, 'Aura Context');
+        addSwitch(contextGroup, {settings, history, key: 'context-auto-switch', title: 'Automatic profile switching', subtitle: 'Switch only when the focused app and workspace match a saved rule.', tracked, status: status.innovations});
+        addJsonEditor(contextGroup, 'context-rules', 'Application and workspace rules', validateContext,
+            'Schema: {"version":1,"rules":[{"appId":"org.gnome.Terminal.desktop","workspace":2,"profile":"Developer"}]}. Either appId or workspace may be omitted.');
+
+        const focusGroup = makeGroup(innovations, 'Aura Focus');
+        addSpin(focusGroup, {settings, history, key: 'focus-duration', title: 'Session duration', min: 1, max: 180, tracked, status: status.innovations});
+        addAccelRow(focusGroup, 'focus-shortcut', 'Focus shortcut');
+        addSwitch(focusGroup, {settings, history, key: 'focus-hide-widgets', title: 'Hide widgets during Focus', subtitle: 'Temporarily hides the desktop widget surface while notifications are suppressed.', tracked, status: status.innovations});
+
+        const edgeGroup = makeGroup(innovations, 'Aura Edge');
+        addAccelRow(edgeGroup, 'edge-shortcut', 'Edge panel shortcut');
+        addJsonEditor(edgeGroup, 'edge-config', 'Edge panel shortcuts', validateEdge, 'Configure left or right edge and up to 12 installed application IDs with labels.');
+
+        const flowGroup = makeGroup(innovations, 'Aura Flow');
+        addJsonEditor(flowGroup, 'flow-rules', 'Automation rules', validateFlow,
+            'Supported triggers: workspace-changed, window-focused, focus-ended. Actions: apply-profile, start-focus, stop-focus, set-theme. Example: {"version":1,"rules":[{"when":"window-focused","appId":"org.gnome.Terminal.desktop","action":"apply-profile","value":"Developer"}]}.');
+
+        const morphGroup = makeGroup(innovations, 'Aura Morph');
+        addSpin(morphGroup, {settings, history, key: 'morph-duration', title: 'Transition duration (ms)', min: 0, max: 500, step: 10, tracked, status: status.innovations});
+        makeActionRow(morphGroup, 'Motion accessibility', 'Transitions are skipped whenever GNOME reduced motion is enabled.');
+        const safeGroup = makeGroup(innovations, 'Aura Safe');
+        makeActionRow(safeGroup, 'Recovery snapshot', 'Validated settings are saved locally. An invalid configuration change restores the last valid snapshot when available.');
+
+        function addJsonEditor(group, key, title, validator, help) {
+            const editor = new Gtk.TextView({monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, left_margin: 8, right_margin: 8});
+            editor.buffer.text = settings.get_string(key);
+            group.add(new Gtk.ScrolledWindow({min_content_height: 150, child: editor}));
+            makeActionRow(group, title, help);
+            const save = new Gtk.Button({label: 'Validate and save'});
+            save.connect('clicked', () => runSafely(() => {
+                const text = editor.buffer.text; const result = validator(text);
+                if (!result.valid) throw new TypeError(result.errors.join('; '));
+                history.apply({[key]: text});
+            }, status.innovations, `${title} saved.`));
+            group.add(save);
+            const transfer = new Adw.ActionRow({title: `${title} JSON`});
+            const importButton = new Gtk.Button({label: 'Import'});
+            const exportButton = new Gtk.Button({label: 'Export'});
+            transfer.add_suffix(importButton); transfer.add_suffix(exportButton); group.add(transfer);
+            importButton.connect('clicked', () => chooseJsonFile(window, Gtk.FileChooserAction.OPEN, `Import ${title}`, 'Import', file =>
+                runSafely(() => {
+                    const [, bytes] = file.load_contents(null); const text = new TextDecoder().decode(bytes);
+                    const result = validator(text); if (!result.valid) throw new TypeError(result.errors.join('; '));
+                    history.apply({[key]: text}); editor.buffer.text = text;
+                }, status.innovations, `${title} imported.`)));
+            exportButton.connect('clicked', () => chooseJsonFile(window, Gtk.FileChooserAction.SAVE, `Export ${title}`, 'Export', file =>
+                runSafely(() => {
+                    const text = editor.buffer.text; const result = validator(text);
+                    if (!result.valid) throw new TypeError(result.errors.join('; '));
+                    file.replace_contents(new TextEncoder().encode(JSON.stringify(result.value, null, 2)), null, false,
+                        Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+                }, status.innovations, `${title} exported.`)));
+            connectTracked(settings, `changed::${key}`, () => {
+                if (editor.buffer.text !== settings.get_string(key)) editor.buffer.text = settings.get_string(key);
+            }, tracked);
+        }
+        function addAccelRow(group, key, title) {
+            const row = new Adw.EntryRow({title}); row.set_text(settings.get_strv(key)[0] ?? ''); group.add(row);
+            row.connect('changed', () => {
+                const accelerator = row.text;
+                if (!validateConfig({commandShortcut: accelerator}).valid) return;
+                runSafely(() => history.apply({[key]: [accelerator]}), status.innovations);
+            });
+            connectTracked(settings, `changed::${key}`, () => {
+                const current = settings.get_strv(key)[0] ?? '';
+                if (row.text !== current) row.set_text(current);
+            }, tracked);
         }
 
         const performance = makePage(window, 'Performance', 'preferences-system-performance-symbolic', 'Profiles set efficient defaults. The individual controls remain editable afterwards.');

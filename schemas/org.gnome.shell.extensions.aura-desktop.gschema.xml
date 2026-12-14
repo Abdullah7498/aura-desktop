@@ -95,5 +95,24 @@
     <key name="spaces-enabled" type="b"><default>true</default><summary>Enable Aura Spaces workspace profiles</summary></key>
     <key name="spaces-profiles" type="s"><default>'{"version":1,"profiles":[{"name":"Work","workspaces":["Planning","Communication","Reference"],"groups":[{"name":"Communication","apps":["org.gnome.Calendar.desktop","org.gnome.Evolution.desktop"]}],"rules":[{"appId":"org.gnome.Calendar.desktop","workspace":2},{"appId":"org.gnome.Evolution.desktop","workspace":2}]},{"name":"Personal","workspaces":["Home","Media"],"groups":[],"rules":[]},{"name":"Developer","workspaces":["Editor","Terminal","Review"],"groups":[{"name":"Development","apps":["org.gnome.TextEditor.desktop","org.gnome.Terminal.desktop"]}],"rules":[{"appId":"org.gnome.Terminal.desktop","workspace":2}]}]}'</default><summary>Validated Aura Spaces profiles and application placement rules</summary></key>
     <key name="spaces-active-profile" type="s"><default>'Work'</default><summary>Active Aura Spaces profile name</summary></key>
+    <key name="canvas-enabled" type="b"><default>false</default><summary>Enable Aura Canvas layout preview</summary></key>
+    <key name="canvas-layout" type="s"><default>''</default><summary>Validated Aura Canvas component arrangement</summary></key>
+    <key name="canvas-shortcut" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;c']</default><summary>Open Aura Canvas preview</summary></key>
+    <key name="context-enabled" type="b"><default>false</default><summary>Enable Aura Context application and workspace rules</summary></key>
+    <key name="context-auto-switch" type="b"><default>false</default><summary>Allow Context to switch profiles automatically</summary></key>
+    <key name="context-rules" type="s"><default>''</default><summary>Validated application and workspace profile associations</summary></key>
+    <key name="focus-enabled" type="b"><default>false</default><summary>Enable Aura Focus shortcut and timer</summary></key>
+    <key name="focus-duration" type="i"><default>25</default><range min="1" max="180"/><summary>Aura Focus session duration in minutes</summary></key>
+    <key name="focus-hide-widgets" type="b"><default>false</default><summary>Hide widgets during Aura Focus sessions</summary></key>
+    <key name="focus-shortcut" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;f']</default><summary>Start or stop Aura Focus</summary></key>
+    <key name="edge-enabled" type="b"><default>false</default><summary>Enable Aura Edge hidden shortcut panel</summary></key>
+    <key name="edge-shortcut" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;e']</default><summary>Toggle Aura Edge shortcut panel</summary></key>
+    <key name="edge-config" type="s"><default>''</default><summary>Validated Aura Edge shortcuts</summary></key>
+    <key name="flow-enabled" type="b"><default>false</default><summary>Enable declarative Aura Flow automations</summary></key>
+    <key name="flow-rules" type="s"><default>''</default><summary>Validated event and action automation rules</summary></key>
+    <key name="morph-enabled" type="b"><default>false</default><summary>Enable reduced-motion-aware Aura Morph transitions</summary></key>
+    <key name="morph-duration" type="i"><default>180</default><range min="0" max="500"/><summary>Aura Morph transition duration</summary></key>
+    <key name="safe-enabled" type="b"><default>true</default><summary>Keep a last-known-good Aura configuration snapshot</summary></key>
+    <key name="safe-last-good" type="s"><default>''</default><summary>Internal recoverable Aura configuration snapshot</summary></key>
   </schema>
 </schemalist>

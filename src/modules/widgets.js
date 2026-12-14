@@ -28,7 +28,8 @@ export class AuraWidgets {
         this._overviewShown = Shell51.overviewVisible();
         const syncVisibility = showing => {
             if (typeof showing === 'boolean') this._overviewShown = showing;
-            this._root.visible = !this._overviewShown && !Shell51.isScreenLocked();
+            this._root.visible = !this._overviewShown && !Shell51.isScreenLocked() &&
+                !(this._settings.get_boolean('focus-hide-widgets') && this._settings.get_boolean('control-center-focus-mode'));
             this._syncSources();
         };
         Shell51.connectOverviewVisibility(lifecycle, syncVisibility);
@@ -39,6 +40,8 @@ export class AuraWidgets {
         });
         lifecycle.connect(settings, 'changed::widget-notes', () => this._refresh('notes'));
         lifecycle.connect(settings, 'changed::control-center-focus-mode', () => this._refresh('focus'));
+        lifecycle.connect(settings, 'changed::focus-hide-widgets', syncVisibility);
+        syncVisibility();
         lifecycle.add(() => {
             this._proxyCancel.cancel();
             if (this._resourceSource) GLib.source_remove(this._resourceSource);

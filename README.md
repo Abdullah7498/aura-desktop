@@ -20,7 +20,14 @@ Lite mode targets under 30 MB of additional idle RAM and near-zero additional id
 - Aura Widgets: optional native desktop cards for clock, calendar, battery, CPU, memory, MPRIS media, local notes, and the shared focus timer. Cards can be enabled independently, moved and resized in edit mode, and CPU/memory share a visibility-aware sampler that stops when the desktop is obscured.
 - Aura Snap: keyboard window placement through Mutter's supported window frame operations, configurable layouts/gaps, a per-window floating toggle, and opt-in alternating auto placement for eligible new windows. It skips fullscreen or immovable windows and leaves Mutter as the window manager.
 - Aura Spaces: importable validated Work, Personal, and Developer workspace profiles with app groups and placement rules. Rules apply to matching windows and use currently existing numbered workspaces; Aura does not rename, create, or reorder GNOME workspaces.
-- Aura Studio, a native GTK4/Libadwaita preferences window with appearance, theme/color previews and editing, Dock, Panel, Island, Control Center, Command, Widgets, Snap, Spaces, Layouts, Animations, Modules, Performance, Profiles, Accessibility, Advanced, and About pages.
+- Aura Canvas: an in-session visual layout preview for supported Aura surfaces with keyboard-accessible ordering controls; widget cards retain their separate drag/resize editor. The arrangement is saved as validated GSettings data.
+- Aura Context: opt-in app-and-workspace rules that switch to an existing Aura Spaces profile only when automatic switching is enabled.
+- Aura Focus: configurable shortcut and bounded focus timer using Aura's existing notification suppression, with optional widget hiding.
+- Aura Edge: optional left/right edge reveal panel that launches only configured installed desktop applications and supports a configurable keyboard toggle.
+- Aura Flow: bounded declarative workspace/window/focus triggers with allowlisted profile, focus timer, and built-in theme actions. Imported rules cannot run commands or code.
+- Aura Morph: optional short transitions between Aura appearance presets; transitions are skipped when GNOME reduced motion is enabled.
+- Aura Safe: optional last-known-good GSettings snapshot and restore after an invalid configuration update.
+- Aura Studio, a native GTK4/Libadwaita preferences window with appearance, theme/color previews and editing, Dock, Panel, Island, Control Center, Command, Widgets, Snap, Spaces, Innovations, Layouts, Animations, Modules, Performance, Profiles, Accessibility, Advanced, and About pages.
 - Live validated configuration with undo/redo, atomic rollback, individual and full reset, saved desktop profiles, component color/spacing/opacity/radius controls, and Lite/Balanced/Ultra effect presets.
 - Pure configuration validation and lifecycle unit tests.
 - Per-user install, reversible uninstall, rollback, and local visual testing instructions.

@@ -17,6 +17,8 @@ import {CommandFocusTimer} from './command-focus-timer.js';
 import {AuraWidgets} from '../modules/widgets.js';
 import {AuraSnap} from '../modules/snap.js';
 import {AuraSpaces} from '../modules/spaces.js';
+import {AuraCanvas, AuraContext, AuraFocus, AuraFocusNotifications, AuraEdge, AuraFlow, AuraMorph, AuraSafe, restoreSnapshot} from '../modules/task09.js';
+import {validateCanvas, validateContext, validateEdge, validateFlow} from './innovations-model.js';
 
 export class AuraRuntime {
     constructor(extension) {
@@ -35,12 +37,29 @@ export class AuraRuntime {
         } catch (error) {
             this._focusTimer?.dispose(); this._focusTimer = null;
             reportAuraError(error, {module: 'configuration', phase: 'validate'});
+            if (settings.get_boolean('safe-enabled')) {
+                try {
+                    if (restoreSnapshot(settings)) {
+                        const recovered = this._readConfiguration(settings);
+                        this._focusTimer = new CommandFocusTimer(settings);
+                        this._start(settings, recovered, true);
+                        return;
+                    }
+                } catch (restoreError) {
+                    reportAuraError(restoreError, {module: 'safe', phase: 'restore'});
+                }
+            }
             this._interfaceSettings = null;
         }
     }
 
     _readConfiguration(settings) {
         const layout = validatedSettings(settings);
+        for (const [key, validate] of [['canvas-layout', validateCanvas], ['context-rules', validateContext],
+            ['edge-config', validateEdge], ['flow-rules', validateFlow]]) {
+            const checked = validate(settings.get_string(key));
+            if (!checked.valid) throw new Error(`Invalid ${key}: ${checked.errors.join('; ')}`);
+        }
         const document = readThemeDocument(settings);
         if (!document.adaptiveAccent)
             this._adaptiveAccent = null;
@@ -62,6 +81,8 @@ export class AuraRuntime {
         this._settings = settings;
         this._theme = theme;
         this._modules = modules;
+        const animateMorph = !initial && this._morphPending && settings.get_boolean('morph-enabled') &&
+            !Shell51.reducedMotion(this._interfaceSettings);
         if (layout.panelEnabled)
             modules.register('panel', scope => new AuraPanel(scope, layout, theme));
         if (layout.dockEnabled)
@@ -78,6 +99,24 @@ export class AuraRuntime {
             modules.register('snap', scope => new AuraSnap(scope, layout, settings));
         if (layout.spacesEnabled)
             modules.register('spaces', scope => new AuraSpaces(scope, settings, {applyOnStart: initial}));
+        if (settings.get_boolean('canvas-enabled'))
+            modules.register('canvas', scope => new AuraCanvas(scope, theme, settings));
+        if (settings.get_boolean('context-enabled'))
+            modules.register('context', scope => new AuraContext(scope, settings));
+        if (settings.get_boolean('focus-enabled'))
+            modules.register('focus', scope => new AuraFocus(scope, settings, this._focusTimer));
+        if (layout.controlCenterEnabled || settings.get_boolean('focus-enabled'))
+            modules.register('focus-notifications', scope => new AuraFocusNotifications(scope, settings));
+        if (settings.get_boolean('edge-enabled'))
+            modules.register('edge', scope => new AuraEdge(scope, theme, settings));
+        if (settings.get_boolean('flow-enabled'))
+            modules.register('flow', scope => new AuraFlow(scope, settings, this._focusTimer));
+        if (settings.get_boolean('safe-enabled'))
+            modules.register('safe', scope => new AuraSafe(scope, settings, () => {
+                try { this._readConfiguration(settings); return true; } catch (_) { return false; }
+            }));
+        if (settings.get_boolean('morph-enabled'))
+            modules.register('morph', scope => new AuraMorph(scope, settings.get_int('morph-duration'), animateMorph));
         if (document.adaptiveAccent) {
             modules.register('adaptive-colors', scope => {
                 this._adaptiveProvider = new AdaptiveAccent(scope, this._interfaceSettings, accent => {
@@ -90,23 +129,33 @@ export class AuraRuntime {
             });
         }
         modules.startAll();
+        this._morphPending = false;
         lifecycle.connect(settings, 'changed', () => this._scheduleRefresh());
         lifecycle.connect(this._interfaceSettings, 'changed::color-scheme', () => this._scheduleRefresh());
         lifecycle.connect(this._interfaceSettings, 'changed::enable-animations', () => this._scheduleRefresh());
         this._adaptiveProvider?.refresh();
+        this._lastPreset = settings.get_string('theme-preset');
     }
 
     _refresh() {
+        const nextPreset = this._settings?.get_string('theme-preset');
+        this._morphPending = Boolean(this._lastPreset && nextPreset && this._lastPreset !== nextPreset);
         let config;
         try {
             config = this._readConfiguration(this._settings);
         } catch (error) {
             reportAuraError(error, {module: 'configuration', phase: 'validate'});
+            if (this._settings?.get_boolean('safe-enabled')) {
+                try { restoreSnapshot(this._settings); } catch (restoreError) {
+                    reportAuraError(restoreError, {module: 'safe', phase: 'restore'});
+                }
+            }
             return;
         }
         const settings = this._settings;
         this.disable({preserveAdaptive: true});
         this._start(settings, config);
+        this._lastPreset = settings.get_string('theme-preset');
     }
 
     _scheduleRefresh() {

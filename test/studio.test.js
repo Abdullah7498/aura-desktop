@@ -42,6 +42,11 @@ const DEFAULTS = {
     'spaces-enabled': true,
     'spaces-profiles': '{"version":1,"profiles":[{"name":"Work","workspaces":["One"],"groups":[],"rules":[]}]}',
     'spaces-active-profile': 'Work',
+    'canvas-enabled': false, 'canvas-layout': '', 'canvas-shortcut': ['<Super><Shift>c'],
+    'context-enabled': false, 'context-auto-switch': false, 'context-rules': '',
+    'focus-enabled': false, 'focus-duration': 25, 'focus-hide-widgets': false, 'focus-shortcut': ['<Super><Shift>f'],
+    'edge-enabled': false, 'edge-shortcut': ['<Super><Shift>e'], 'edge-config': '', 'flow-enabled': false, 'flow-rules': '',
+    'morph-enabled': false, 'morph-duration': 180, 'safe-enabled': true,
 };
 
 class MockSettings {
@@ -162,6 +167,23 @@ test('Studio validates and restores Widgets, Snap, and Spaces settings as one sn
     assert.equal(history.undo(), true);
     assert.equal(settings.get_int('snap-gap'), 12);
     assert.equal(settings.get_string('spaces-active-profile'), 'Work');
+    history.dispose();
+});
+
+test('Studio validates, profiles, and restores Aura innovation settings safely', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    const rules = JSON.stringify({version: 1, rules: [{when: 'window-focused', action: 'apply-profile', value: 'Developer'}]});
+    history.apply({'flow-rules': rules, 'flow-enabled': true, 'focus-duration': 45, 'canvas-layout': '{"version":1,"components":["dock","widgets"]}'});
+    assert.equal(settings.get_string('flow-rules'), rules);
+    assert.equal(history.undo(), true);
+    assert.equal(settings.get_int('focus-duration'), 25);
+    assert.equal(validateStudioValues({'flow-rules': '{"version":1,"rules":[{"when":"window-focused","action":"shell","value":"id"}]}'}).valid, false);
+    assert.equal(validateStudioValues({'edge-config': '{"version":1,"edge":"left","shortcuts":[{"appId":"x.desktop","label":"x","command":"run"}]}'}).valid, false);
+    assert.equal(validateStudioValues({'morph-duration': 501}).valid, false);
+    const profile = parseProfilesJson(saveProfile('', 'Focus', readStudioValues(settings)));
+    assert.equal(profile.valid, true, profile.errors.join('; '));
+    assert.equal(profile.value.profiles[0].values['focus-duration'], 25);
     history.dispose();
 });
 
