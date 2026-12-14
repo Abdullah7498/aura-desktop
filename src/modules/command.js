@@ -4,6 +4,7 @@ import St from 'gi://St';
 import {Lifecycle} from '../core/lifecycle.js';
 import {evaluateExpression, validateCommandDocument} from '../core/command-model.js';
 import {applyStudioValues, parseProfilesJson} from '../core/studio.js';
+import {findSpacesProfile, validateSpacesDocument} from '../core/spaces-model.js';
 import * as Shell51 from '../compat/shell51.js';
 
 const THEMES = Object.freeze({signature: 'Aura Signature', glass: 'Aura Glass', mono: 'Aura Mono',
@@ -126,6 +127,7 @@ export class AuraCommand {
             this._searchWorkspace(lower);
             this._searchWindowActions(lower);
             this._searchFocus(lower);
+            if (this._settings.get_boolean('spaces-enabled')) this._searchSpaces(lower);
             this._searchApps(query);
             this._searchUserActions(lower);
             if (lower.startsWith('file ') && this._config.commandFileSearch)
@@ -240,6 +242,31 @@ export class AuraCommand {
         }, 'Temporarily enables Aura Focus Mode');
         if (this._focusTimer.remaining > 0)
             this._add('Focus Timer', `Focus timer: ${this._remainingFocus()}`, 'alarm-symbolic', () => this._hide());
+    }
+
+    _searchSpaces(query) {
+        const document = this._settings.get_string('spaces-profiles');
+        if (query.startsWith('space ')) {
+            const name = query.slice(6).trim();
+            const profile = findSpacesProfile(document, name);
+            if (profile) this._add('Aura Spaces', `Apply ${profile.name} workspace profile`, 'view-grid-symbolic', () => {
+                this._settings.set_string('spaces-active-profile', profile.name); this._hide();
+            }, `${profile.workspaces.length} workspace labels · ${profile.rules.length} placement rules`);
+        }
+        if (query.startsWith('group ')) {
+            const parsed = validateSpacesDocument(document);
+            if (!parsed.valid) return;
+            const profile = parsed.value.profiles.find(item => item.name === this._settings.get_string('spaces-active-profile'));
+            const name = query.slice(6).trim();
+            for (const group of profile?.groups.filter(item => item.name.toLocaleLowerCase().includes(name)) ?? [])
+                this._add('Application Groups', group.name, 'view-app-grid-symbolic', () => {
+                    for (const id of group.apps) {
+                        const app = Shell51.appSystem().lookup_app(id);
+                        if (app?.get_app_info()?.should_show()) app.activate();
+                    }
+                    this._hide();
+                }, `${group.apps.length} configured applications`);
+        }
     }
 
     _remainingFocus() {

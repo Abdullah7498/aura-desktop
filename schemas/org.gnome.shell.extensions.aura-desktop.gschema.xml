@@ -72,5 +72,28 @@
     <key name="command-file-search" type="b"><default>false</default><summary>Allow opt-in search through GNOME configured search providers</summary></key>
     <key name="command-documents" type="s"><default>''</default><summary>Authorized user commands and project shortcuts</summary></key>
     <key name="command-focus-deadline" type="s"><default>''</default><summary>Internal active focus timer deadline</summary></key>
+    <key name="widgets-enabled" type="b"><default>true</default><summary>Enable Aura desktop widgets</summary></key>
+    <key name="widget-ids" type="as"><default>['clock', 'calendar', 'battery', 'media', 'notes', 'focus']</default><summary>Enabled Aura widget identifiers</summary></key>
+    <key name="widget-layout" type="s"><default>''</default><summary>Validated widget positions and sizes</summary></key>
+    <key name="widget-opacity" type="i"><default>92</default><range min="50" max="100"/><summary>Widget surface opacity percentage</summary></key>
+    <key name="widget-corner-radius" type="i"><default>18</default><range min="0" max="40"/><summary>Widget corner radius</summary></key>
+    <key name="widget-sample-interval" type="i"><default>5</default><range min="2" max="30"/><summary>Shared resource widget sample interval in seconds</summary></key>
+    <key name="widget-notes" type="s"><default>''</default><summary>Private local notes text</summary></key>
+    <key name="widget-edit-shortcut" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;w']</default><summary>Toggle Aura Widgets position editing</summary></key>
+    <key name="snap-enabled" type="b"><default>true</default><summary>Enable Aura Snap window placement shortcuts</summary></key>
+    <key name="snap-gap" type="i"><default>12</default><range min="0" max="64"/><summary>Gap between snapped window edges</summary></key>
+    <key name="snap-auto-tile" type="b"><default>false</default><summary>Opt in to automatic two-column placement for new normal windows</summary></key>
+    <key name="snap-left" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;Left']</default><summary>Snap focused window left</summary></key>
+    <key name="snap-right" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;Right']</default><summary>Snap focused window right</summary></key>
+    <key name="snap-top" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;Up']</default><summary>Snap focused window to top half</summary></key>
+    <key name="snap-bottom" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;Down']</default><summary>Snap focused window to bottom half</summary></key>
+    <key name="snap-top-left" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;u']</default><summary>Snap focused window top left</summary></key>
+    <key name="snap-top-right" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;i']</default><summary>Snap focused window top right</summary></key>
+    <key name="snap-bottom-left" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;j']</default><summary>Snap focused window bottom left</summary></key>
+    <key name="snap-bottom-right" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;k']</default><summary>Snap focused window bottom right</summary></key>
+    <key name="snap-float" type="as"><default>['&lt;Super&gt;&lt;Alt&gt;f']</default><summary>Toggle floating mode for the focused window</summary></key>
+    <key name="spaces-enabled" type="b"><default>true</default><summary>Enable Aura Spaces workspace profiles</summary></key>
+    <key name="spaces-profiles" type="s"><default>'{"version":1,"profiles":[{"name":"Work","workspaces":["Planning","Communication","Reference"],"groups":[{"name":"Communication","apps":["org.gnome.Calendar.desktop","org.gnome.Evolution.desktop"]}],"rules":[{"appId":"org.gnome.Calendar.desktop","workspace":2},{"appId":"org.gnome.Evolution.desktop","workspace":2}]},{"name":"Personal","workspaces":["Home","Media"],"groups":[],"rules":[]},{"name":"Developer","workspaces":["Editor","Terminal","Review"],"groups":[{"name":"Development","apps":["org.gnome.TextEditor.desktop","org.gnome.Terminal.desktop"]}],"rules":[{"appId":"org.gnome.Terminal.desktop","workspace":2}]}]}'</default><summary>Validated Aura Spaces profiles and application placement rules</summary></key>
+    <key name="spaces-active-profile" type="s"><default>'Work'</default><summary>Active Aura Spaces profile name</summary></key>
   </schema>
 </schemalist>

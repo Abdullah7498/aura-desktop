@@ -14,6 +14,9 @@ import * as Shell51 from '../compat/shell51.js';
 import GLib from 'gi://GLib';
 import {applyPerformanceSettings} from './performance.js';
 import {CommandFocusTimer} from './command-focus-timer.js';
+import {AuraWidgets} from '../modules/widgets.js';
+import {AuraSnap} from '../modules/snap.js';
+import {AuraSpaces} from '../modules/spaces.js';
 
 export class AuraRuntime {
     constructor(extension) {
@@ -28,7 +31,7 @@ export class AuraRuntime {
         try {
             const config = this._readConfiguration(settings);
             this._focusTimer = new CommandFocusTimer(settings);
-            this._start(settings, config);
+            this._start(settings, config, true);
         } catch (error) {
             this._focusTimer?.dispose(); this._focusTimer = null;
             reportAuraError(error, {module: 'configuration', phase: 'validate'});
@@ -49,7 +52,7 @@ export class AuraRuntime {
         return {layout, document, theme};
     }
 
-    _start(settings, {layout, document, theme: resolvedTheme}) {
+    _start(settings, {layout, document, theme: resolvedTheme}, initial = false) {
         const lifecycle = new Lifecycle({onError: reportAuraError});
         lifecycle.add(() => this._cancelScheduledRefresh());
         const theme = new ThemeEngine(resolvedTheme);
@@ -69,6 +72,12 @@ export class AuraRuntime {
             modules.register('control-center', scope => new AuraControlCenter(scope, theme, layout, settings));
         if (layout.commandEnabled)
             modules.register('command', scope => new AuraCommand(scope, theme, layout, settings, this._focusTimer));
+        if (layout.widgetsEnabled)
+            modules.register('widgets', scope => new AuraWidgets(scope, theme, layout, settings));
+        if (layout.snapEnabled)
+            modules.register('snap', scope => new AuraSnap(scope, layout, settings));
+        if (layout.spacesEnabled)
+            modules.register('spaces', scope => new AuraSpaces(scope, settings, {applyOnStart: initial}));
         if (document.adaptiveAccent) {
             modules.register('adaptive-colors', scope => {
                 this._adaptiveProvider = new AdaptiveAccent(scope, this._interfaceSettings, accent => {

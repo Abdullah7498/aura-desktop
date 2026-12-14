@@ -6,11 +6,13 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {THEME_PRESETS} from './src/core/theme-presets.js';
 import {exportThemeDocument, parseThemeJson, validateThemeDocument} from './src/core/theme-config.js';
-import {validateConfig} from './src/core/config.js';
+import {validateConfig, SNAP_LAYOUT_IDS} from './src/core/config.js';
 import {ConfigurationHistory, parseProfilesJson, readStudioValues, saveProfile, deleteProfile,
     STUDIO_SETTING_TYPES} from './src/core/studio.js';
 import {CONTROL_CENTER_CONTROLS, validateControlCenterLayouts, saveControlCenterLayout} from './src/core/control-center-model.js';
 import {validateCommandDocument} from './src/core/command-model.js';
+import {WIDGET_IDS, validateWidgetLayout} from './src/core/widgets-model.js';
+import {validateSpacesDocument} from './src/core/spaces-model.js';
 
 const PRESET_LABELS = {
     signature: 'Aura Signature', glass: 'Aura Glass', mono: 'Aura Mono',
@@ -92,6 +94,20 @@ function makeGroup(page, title, description = '') {
     const group = new Adw.PreferencesGroup({title, description});
     page.add(group);
     return group;
+}
+
+function chooseJsonFile(window, action, title, acceptLabel, callback) {
+    const chooser = Gtk.FileChooserNative.new(title, window, action, acceptLabel, 'Cancel');
+    if (action === Gtk.FileChooserAction.SAVE)
+        chooser.set_current_name('aura-spaces.json');
+    chooser.connect('response', (_dialog, response) => {
+        if (response === Gtk.ResponseType.ACCEPT) {
+            const file = chooser.get_file();
+            callback(file);
+        }
+        chooser.destroy();
+    });
+    chooser.show();
 }
 
 function makeActionRow(group, title, subtitle = '') {
@@ -502,8 +518,8 @@ export default class AuraPreferences extends ExtensionPreferences {
         }
         const componentColors = makeGroup(colors, 'Component overrides', 'Dock, Panel, Island, and Control Center colors can be customized independently. Contrast is checked for both light and dark appearances.');
         const componentColorControls = {};
-        for (const component of ['dock', 'panel', 'island', 'controlCenter', 'popover']) {
-            const componentLabel = {dock: 'Dock', panel: 'Panel', island: 'Island', controlCenter: 'Control Center', popover: 'Aura Command'}[component];
+        for (const component of ['dock', 'panel', 'island', 'controlCenter', 'popover', 'widget']) {
+            const componentLabel = {dock: 'Dock', panel: 'Panel', island: 'Island', controlCenter: 'Control Center', popover: 'Aura Command', widget: 'Widgets'}[component];
             const group = makeGroup(colors, `${componentLabel} colors`);
             for (const [label, token] of [['Accent', 'accentColor'], ['Background', 'backgroundColor'], ['Foreground', 'foregroundColor']]) {
                 const document = themeDocument(settings);
@@ -533,7 +549,7 @@ export default class AuraPreferences extends ExtensionPreferences {
             const current = themeDocument(settings);
             for (const token of ['accentLight', 'accentDark'])
                 accentControls[token].refresh(current.tokens[token]);
-            for (const component of ['dock', 'panel', 'island', 'controlCenter', 'popover']) {
+            for (const component of ['dock', 'panel', 'island', 'controlCenter', 'popover', 'widget']) {
                 for (const token of ['accentColor', 'backgroundColor', 'foregroundColor']) {
                     const fallback = token === 'accentColor' ? current.tokens.accentLight :
                         token === 'backgroundColor' ? current.tokens.backgroundLight : current.tokens.foregroundLight;
@@ -873,8 +889,146 @@ export default class AuraPreferences extends ExtensionPreferences {
         const presetsInfo = makeGroup(layouts, 'Layout presets');
         makeActionRow(presetsInfo, 'Use Profiles to save and restore layouts', 'Aura does not ship fixed layout presets in this milestone.');
 
-        const widgets = makePage(window, 'Widgets', 'view-app-grid-symbolic', 'Widgets are not available in this milestone. No widget controls are shown.');
-        makeActionRow(makeGroup(widgets, 'Unavailable'), 'Aura Widgets', 'The widget module is not implemented in this milestone.');
+        const widgets = makePage(window, 'Widgets', 'view-app-grid-symbolic', 'Drag widgets with the Move handle and resize from the lower right after using the edit shortcut. Resource reads pause outside the desktop and stop when widgets are disabled.');
+        const widgetsGroup = makeGroup(widgets, 'Desktop widgets');
+        status.widgets = addStatus(widgetsGroup);
+        addSwitch(widgetsGroup, {settings, history, key: 'widgets-enabled', title: 'Enable Aura Widgets', status: status.widgets});
+        let widgetSwitchSync = false;
+        for (const id of WIDGET_IDS) {
+            const row = new Adw.SwitchRow({title: id === 'cpu' ? 'CPU usage' : id === 'memory' ? 'Memory usage' : id[0].toUpperCase() + id.slice(1)});
+            const enabled = new Gtk.Switch({active: settings.get_strv('widget-ids').includes(id), valign: Gtk.Align.CENTER});
+            row.add_suffix(enabled); row.activatable_widget = enabled; widgetsGroup.add(row);
+            enabled.connect('notify::active', () => {
+                if (widgetSwitchSync) return;
+                const ids = settings.get_strv('widget-ids').filter(value => value !== id);
+                if (enabled.active) ids.push(id);
+                runSafely(() => history.apply({'widget-ids': WIDGET_IDS.filter(value => ids.includes(value))}), status.widgets);
+            });
+            connectTracked(settings, 'changed::widget-ids', () => {
+                widgetSwitchSync = true; enabled.active = settings.get_strv('widget-ids').includes(id); widgetSwitchSync = false;
+            }, tracked);
+        }
+        for (const [key, title, min, max, step] of [
+            ['widget-opacity', 'Surface opacity (%)', 50, 100, 1], ['widget-corner-radius', 'Corner radius (pixels)', 0, 40, 1],
+            ['widget-sample-interval', 'CPU and memory sample interval (seconds)', 2, 30, 1],
+        ]) addSettingSlider(widgetsGroup, {settings, history, key, title, min, max, step, status: status.widgets, tracked, timers});
+        const widgetShortcut = new Adw.EntryRow({title: 'Position edit shortcut'});
+        widgetShortcut.set_text(settings.get_strv('widget-edit-shortcut')[0] ?? '');
+        widgetShortcut.connect('changed', row => {
+            const value = row.text;
+            if (!validateConfig({widgetEditShortcut: value}).valid) { setStatus(status.widgets, 'Enter a valid GTK accelerator.', true); return; }
+            runSafely(() => history.apply({'widget-edit-shortcut': [value]}), status.widgets);
+        });
+        connectTracked(settings, 'changed::widget-edit-shortcut', () => widgetShortcut.set_text(settings.get_strv('widget-edit-shortcut')[0] ?? ''), tracked);
+        widgetsGroup.add(widgetShortcut);
+        const resetWidgetLayout = new Gtk.Button({label: 'Reset widget positions and sizes'});
+        resetWidgetLayout.connect('clicked', () => runSafely(() => history.apply({'widget-layout': ''}), status.widgets,
+            'Widget layout restored to its defaults.'));
+        widgetsGroup.add(resetWidgetLayout);
+        const notesGroup = makeGroup(widgets, 'Private local notes');
+        const notesEditor = new Gtk.TextView({wrap_mode: Gtk.WrapMode.WORD_CHAR, monospace: false, left_margin: 8, right_margin: 8});
+        notesEditor.buffer.text = settings.get_string('widget-notes');
+        const notesScroll = new Gtk.ScrolledWindow({min_content_height: 120, child: notesEditor});
+        notesGroup.add(notesScroll);
+        const saveNotes = new Gtk.Button({label: 'Save notes'});
+        saveNotes.connect('clicked', () => runSafely(() => history.apply({'widget-notes': notesEditor.buffer.text.slice(0, 8192)}), status.widgets,
+            'Notes saved locally.'));
+        notesGroup.add(saveNotes);
+
+        const snap = makePage(window, 'Snap', 'view-fullscreen-symbolic', 'Aura Snap uses Mutter window operations for explicitly requested keyboard placement. Automatic placement is opt-in and only affects normal, movable windows created while Snap is active.');
+        const snapGroup = makeGroup(snap, 'Window placement');
+        status.snap = addStatus(snapGroup);
+        addSwitch(snapGroup, {settings, history, key: 'snap-enabled', title: 'Enable Aura Snap', status: status.snap});
+        addSettingSlider(snapGroup, {settings, history, key: 'snap-gap', title: 'Window gap (pixels)', min: 0, max: 64, step: 2, status: status.snap, tracked, timers});
+        addSwitch(snapGroup, {settings, history, key: 'snap-auto-tile', title: 'Auto-tile new windows',
+            subtitle: 'Off by default. New normal windows alternate between left and right halves.', status: status.snap});
+        const snapLabels = ['Left half', 'Right half', 'Top half', 'Bottom half', 'Top left', 'Top right', 'Bottom left', 'Bottom right'];
+        for (const [index, id] of SNAP_LAYOUT_IDS.entries()) {
+            const key = `snap-${id}`;
+            const row = new Adw.EntryRow({title: `${snapLabels[index]} shortcut`});
+            row.set_text(settings.get_strv(key)[0] ?? '');
+            row.connect('changed', input => {
+                const value = input.text;
+                if (!validateConfig({snapShortcuts: SNAP_LAYOUT_IDS.map((snapId, slot) => slot === index ? value : settings.get_strv(`snap-${snapId}`)[0] ?? 'null')}).valid) {
+                    setStatus(status.snap, 'Enter a valid GTK accelerator.', true); return;
+                }
+                runSafely(() => history.apply({[key]: [value]}), status.snap);
+            });
+            connectTracked(settings, `changed::${key}`, () => row.set_text(settings.get_strv(key)[0] ?? ''), tracked);
+            snapGroup.add(row);
+        }
+        const floatShortcut = new Adw.EntryRow({title: 'Floating mode shortcut'});
+        floatShortcut.set_text(settings.get_strv('snap-float')[0] ?? '');
+        floatShortcut.connect('changed', row => {
+            if (validateConfig({snapFloatShortcut: row.text}).valid)
+                runSafely(() => history.apply({'snap-float': [row.text]}), status.snap);
+            else setStatus(status.snap, 'Enter a valid GTK accelerator.', true);
+        });
+        connectTracked(settings, 'changed::snap-float', () => floatShortcut.set_text(settings.get_strv('snap-float')[0] ?? ''), tracked);
+        snapGroup.add(floatShortcut);
+        makeActionRow(makeGroup(snap, 'Mutter integration'), 'Safe behavior', 'Aura Snap does not replace Mutter or bypass Wayland restrictions. Dialogs, fullscreen windows, and windows that refuse user moves or resizes are left alone.');
+
+        const spaces = makePage(window, 'Spaces', 'workspace-switcher-symbolic', 'Profiles name groups of existing numbered workspaces, launch configured application groups on request, and place matching normal windows. GNOME Shell 51 does not expose a supported API for renaming workspaces.');
+        const spacesGroup = makeGroup(spaces, 'Workspace profiles');
+        status.spaces = addStatus(spacesGroup);
+        addSwitch(spacesGroup, {settings, history, key: 'spaces-enabled', title: 'Enable Aura Spaces', status: status.spaces});
+        const spacesDocument = () => validateSpacesDocument(settings.get_string('spaces-profiles'));
+        const spacesProfileNames = new Gtk.StringList();
+        const activeProfile = new Adw.ComboRow({title: 'Active profile', model: spacesProfileNames});
+        spacesGroup.add(activeProfile);
+        let syncingSpaces = false;
+        const refreshSpaces = () => {
+            const parsed = spacesDocument();
+            if (!parsed.valid) { setStatus(status.spaces, parsed.errors.join('; '), true); return; }
+            spacesProfileNames.splice(0, spacesProfileNames.get_n_items(), parsed.value.profiles.map(item => item.name));
+            const index = parsed.value.profiles.findIndex(item => item.name === settings.get_string('spaces-active-profile'));
+            syncingSpaces = true; activeProfile.selected = Math.max(index, 0); syncingSpaces = false;
+        };
+        activeProfile.connect('notify::selected', () => {
+            if (syncingSpaces) return;
+            const profile = spacesDocument().value?.profiles[activeProfile.selected];
+            if (profile) runSafely(() => history.apply({'spaces-active-profile': profile.name}), status.spaces, 'Workspace profile applied.');
+        });
+        connectTracked(settings, 'changed::spaces-profiles', refreshSpaces, tracked);
+        connectTracked(settings, 'changed::spaces-active-profile', refreshSpaces, tracked);
+        refreshSpaces();
+        const spacesEditor = new Gtk.TextView({monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, left_margin: 8, right_margin: 8});
+        spacesEditor.buffer.text = settings.get_string('spaces-profiles');
+        const spacesScroll = new Gtk.ScrolledWindow({min_content_height: 220, child: spacesEditor});
+        const editorGroup = makeGroup(spaces, 'Declarative profile editor', 'Edit workspace labels, app groups, and application-ID placement rules. Invalid JSON is rejected without changing the saved profiles.');
+        editorGroup.add(spacesScroll);
+        const applySpaces = new Gtk.Button({label: 'Validate and save profile JSON'});
+        applySpaces.connect('clicked', () => runSafely(() => {
+            const candidate = spacesEditor.buffer.text;
+            const parsed = validateSpacesDocument(candidate);
+            if (!parsed.valid) throw new TypeError(parsed.errors.join('; '));
+            const active = parsed.value.profiles.some(item => item.name === settings.get_string('spaces-active-profile')) ?
+                settings.get_string('spaces-active-profile') : parsed.value.profiles[0].name;
+            history.apply({'spaces-profiles': candidate, 'spaces-active-profile': active});
+        }, status.spaces, 'Workspace profiles saved.'));
+        editorGroup.add(applySpaces);
+        const ioGroup = makeGroup(spaces, 'Profile import and export', 'Aura Spaces profiles use bounded, validated declarative JSON.');
+        const importSpaces = new Gtk.Button({label: 'Import JSON'});
+        const exportSpaces = new Gtk.Button({label: 'Export JSON'});
+        const ioRow = new Adw.ActionRow({title: 'Transfer workspace profiles'});
+        ioRow.add_suffix(importSpaces); ioRow.add_suffix(exportSpaces); ioGroup.add(ioRow);
+        importSpaces.connect('clicked', () => chooseJsonFile(window, Gtk.FileChooserAction.OPEN, 'Import Aura Spaces profiles', 'Import', file => runSafely(() => {
+            const [, bytes] = file.load_contents(null);
+            const imported = new TextDecoder().decode(bytes);
+            const parsed = validateSpacesDocument(imported);
+            if (!parsed.valid) throw new TypeError(parsed.errors.join('; '));
+            const active = parsed.value.profiles[0].name;
+            history.apply({'spaces-profiles': JSON.stringify(parsed.value), 'spaces-active-profile': active});
+            spacesEditor.buffer.text = JSON.stringify(parsed.value, null, 2);
+        }, status.spaces, 'Workspace profiles imported.')));
+        exportSpaces.connect('clicked', () => chooseJsonFile(window, Gtk.FileChooserAction.SAVE, 'Export Aura Spaces profiles', 'Export', file => runSafely(() => {
+            const parsed = spacesDocument();
+            if (!parsed.valid) throw new TypeError(parsed.errors.join('; '));
+            file.replace_contents(new TextEncoder().encode(JSON.stringify(parsed.value, null, 2)), null, false,
+                Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+        }, status.spaces, 'Workspace profiles exported.')));
+        const spacesLimits = makeGroup(spaces, 'Mutter behavior');
+        makeActionRow(spacesLimits, 'Workspace names and creation', 'Profile labels are stored by Aura for presentation. Aura does not rename or delete native workspaces; placement rules outside the current workspace count are skipped.');
 
         const animations = makePage(window, 'Animations', 'preferences-desktop-effects-symbolic', 'Aura honors GNOME’s reduced-motion preference. A zero-duration override disables Aura transitions.');
         const animationGroup = makeGroup(animations, 'Motion');
@@ -945,9 +1099,12 @@ export default class AuraPreferences extends ExtensionPreferences {
         addSwitch(enabledModules, {settings, history, key: 'island-enabled', title: 'Aura Island', subtitle: 'Contextual activity surface and media controls.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'control-center-enabled', title: 'Aura Control Center', subtitle: 'System controls backed by GNOME and desktop services.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'command-enabled', title: 'Aura Command', subtitle: 'Keyboard-first search, app launch, settings, profiles, windows, and focus timers.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'widgets-enabled', title: 'Aura Widgets', subtitle: 'Clock, calendar, battery, resources, media, notes, and focus widgets.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'snap-enabled', title: 'Aura Snap', subtitle: 'Keyboard-driven Mutter window placement and optional auto-tiling.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'spaces-enabled', title: 'Aura Spaces', subtitle: 'Workspace profiles, app groups, and placement rules.', status: status.modules});
         addSwitch(enabledModules, {settings, history, key: 'adaptive-accent', title: 'Adaptive Colors', subtitle: 'Extract a local wallpaper accent only when the wallpaper changes.', status: status.modules});
         const futureModules = makeGroup(modules, 'Not available yet');
-        for (const title of ['Widgets', 'Smart Window Management']) {
+        for (const title of ['Smart Window Management']) {
             const row = makeActionRow(futureModules, title, 'Not implemented in this milestone.');
             row.sensitive = false;
         }

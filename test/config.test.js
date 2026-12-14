@@ -15,6 +15,14 @@ test('Command defaults, shortcut, appearance, and declarative actions validate',
         assert.equal(validateConfig(override).valid, false);
 });
 
+test('Widgets, Snap, and Spaces settings validate their bounds and shortcuts', () => {
+    assert.equal(validateConfig({widgetsEnabled: true, widgetIds: ['clock', 'cpu'], widgetSampleInterval: 30,
+        snapGap: 64, snapAutoTile: true, spacesActiveProfile: 'Developer'}).valid, true);
+    for (const override of [{widgetIds: ['cpu', 'cpu']}, {widgetOpacity: 101}, {snapGap: 65},
+        {snapShortcuts: ['bad shortcut']}, {spacesActiveProfile: 'Missing'}, {widgetNotes: 'n'.repeat(8193)}])
+        assert.equal(validateConfig(override).valid, false);
+});
+
 test('accepts boundary dock sizes', () => {
     for (const dockIconSize of [36, 88]) {
         assert.equal(validateConfig({dockIconSize}).valid, true);

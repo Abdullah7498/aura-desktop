@@ -31,6 +31,17 @@ const DEFAULTS = {
     'command-enabled': true, 'toggle-command': ['<Super><Shift>space'], 'command-width': 720,
     'command-opacity': 96, 'command-corner-radius': 20, 'command-animations': true,
     'command-file-search': false, 'command-documents': '',
+    'widgets-enabled': true, 'widget-ids': ['clock', 'calendar', 'battery', 'media', 'notes', 'focus'],
+    'widget-layout': '', 'widget-opacity': 92, 'widget-corner-radius': 18, 'widget-sample-interval': 5,
+    'widget-notes': '', 'widget-edit-shortcut': ['<Super><Shift>w'],
+    'snap-enabled': true, 'snap-gap': 12, 'snap-auto-tile': false,
+    'snap-left': ['<Super><Alt>Left'], 'snap-right': ['<Super><Alt>Right'],
+    'snap-top': ['<Super><Alt>Up'], 'snap-bottom': ['<Super><Alt>Down'],
+    'snap-top-left': ['<Super><Alt>u'], 'snap-top-right': ['<Super><Alt>i'],
+    'snap-bottom-left': ['<Super><Alt>j'], 'snap-bottom-right': ['<Super><Alt>k'], 'snap-float': ['<Super><Alt>f'],
+    'spaces-enabled': true,
+    'spaces-profiles': '{"version":1,"profiles":[{"name":"Work","workspaces":["One"],"groups":[],"rules":[]}]}',
+    'spaces-active-profile': 'Work',
 };
 
 class MockSettings {
@@ -135,6 +146,23 @@ test('Studio validates, stores, undoes, and profiles Aura Command settings', () 
     assert.equal(settings.get_int('command-width'), 720);
     assert.equal(history.redo(), true);
     assert.equal(settings.get_boolean('command-file-search'), true);
+});
+
+test('Studio validates and restores Widgets, Snap, and Spaces settings as one snapshot', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    const profiles = JSON.stringify({version: 1, profiles: [{name: 'Developer', workspaces: ['Editor', 'Terminal'],
+        groups: [{name: 'Code', apps: ['org.gnome.TextEditor.desktop']}],
+        rules: [{appId: 'org.gnome.TextEditor.desktop', workspace: 1}]}]});
+    history.apply({'widget-ids': ['clock', 'cpu', 'memory'], 'widget-sample-interval': 10,
+        'snap-gap': 20, 'snap-auto-tile': true, 'spaces-profiles': profiles, 'spaces-active-profile': 'Developer'});
+    assert.deepEqual(settings.get_strv('widget-ids'), ['clock', 'cpu', 'memory']);
+    assert.equal(settings.get_int('snap-gap'), 20);
+    assert.equal(settings.get_string('spaces-active-profile'), 'Developer');
+    assert.equal(history.undo(), true);
+    assert.equal(settings.get_int('snap-gap'), 12);
+    assert.equal(settings.get_string('spaces-active-profile'), 'Work');
+    history.dispose();
 });
 
 test('Studio undo and redo restore full configuration snapshots', () => {

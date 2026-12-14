@@ -118,8 +118,61 @@ export function activateWorkspace(index) {
     manager.get_workspace_by_index(index)?.activate(global.get_current_time());
 }
 
+export function workAreaForWindow(window) {
+    const monitor = Math.max(0, window.get_monitor());
+    const workspace = window.get_workspace() ?? global.workspace_manager.get_active_workspace();
+    return workspace.get_work_area_for_monitor(monitor);
+}
+
+export function moveResizeWindow(window, rect) {
+    if (!window || !isNormalWindow(window) || window.is_fullscreen()) return false;
+    if (window.get_maximized() !== 0)
+        window.unmaximize(Meta.MaximizeFlags.BOTH);
+    if (!window.allows_move() || !window.allows_resize()) return false;
+    window.move_resize_frame(true, Math.round(rect.x), Math.round(rect.y),
+        Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
+    return true;
+}
+
+export function connectWindowCreated(lifecycle, callback) {
+    lifecycle.connect(global.display, 'window-created', callback);
+}
+
+export function isNormalWindow(window) {
+    return window?.get_window_type() === Meta.WindowType.NORMAL;
+}
+
+export function isWindowMaximized(window) {
+    return !!window && window.get_maximized() !== 0;
+}
+
+export function normalWindows() {
+    return global.get_window_actors().map(actor => actor.meta_window).filter(isNormalWindow);
+}
+
+export function windowApplicationId(window) {
+    for (const app of appSystem().get_running()) {
+        if (app.get_windows().includes(window)) return app.get_id();
+    }
+    return '';
+}
+
+export function moveWindowToWorkspace(window, index) {
+    const workspace = global.workspace_manager.get_workspace_by_index(index);
+    if (window && workspace) window.change_workspace(workspace);
+}
+
 export function connectMonitorChanges(lifecycle, callback) {
     return lifecycle.connect(Main.layoutManager, 'monitors-changed', callback);
+}
+
+export function connectOverviewVisibility(lifecycle, callback) {
+    lifecycle.connect(Main.overview, 'showing', () => callback(true));
+    lifecycle.connect(Main.overview, 'hiding', () => callback(false));
+}
+
+export function overviewVisible() {
+    return Main.overview.visible;
 }
 
 export function connectFocusChanges(lifecycle, callback) {

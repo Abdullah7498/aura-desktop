@@ -1,5 +1,9 @@
 import {CONTROL_CENTER_CONTROLS, validateControlCenterLayouts} from './control-center-model.js';
 import {validateCommandDocument} from './command-model.js';
+import {DEFAULT_WIDGETS, WIDGET_IDS, validateWidgetLayout} from './widgets-model.js';
+import {DEFAULT_SPACES_DOCUMENT, validateSpacesDocument} from './spaces-model.js';
+
+export const SNAP_LAYOUT_IDS = Object.freeze(['left', 'right', 'top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right']);
 
 export const DEFAULTS = Object.freeze({
     dockPosition: 'bottom',
@@ -68,6 +72,23 @@ export const DEFAULTS = Object.freeze({
     commandFileSearch: false,
     commandDocuments: '',
     commandFocusDeadline: '',
+    widgetsEnabled: true,
+    widgetIds: [...DEFAULT_WIDGETS],
+    widgetLayout: '',
+    widgetOpacity: 92,
+    widgetCornerRadius: 18,
+    widgetSampleInterval: 5,
+    widgetNotes: '',
+    widgetEditShortcut: '<Super><Shift>w',
+    snapEnabled: true,
+    snapGap: 12,
+    snapAutoTile: false,
+    snapShortcuts: ['<Super><Alt>Left', '<Super><Alt>Right', '<Super><Alt>Up', '<Super><Alt>Down',
+        '<Super><Alt>u', '<Super><Alt>i', '<Super><Alt>j', '<Super><Alt>k'],
+    snapFloatShortcut: '<Super><Alt>f',
+    spacesEnabled: true,
+    spacesProfiles: DEFAULT_SPACES_DOCUMENT,
+    spacesActiveProfile: 'Work',
 });
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -182,6 +203,35 @@ export function validateConfig(input) {
     if (typeof value.commandFocusDeadline !== 'string' ||
         (value.commandFocusDeadline !== '' && !/^\d{13}$/.test(value.commandFocusDeadline)))
         errors.push('commandFocusDeadline must be empty or a Unix timestamp in milliseconds');
+    if (typeof value.widgetsEnabled !== 'boolean' || !Array.isArray(value.widgetIds) ||
+        new Set(value.widgetIds).size !== value.widgetIds.length || value.widgetIds.some(id => !WIDGET_IDS.includes(id)))
+        errors.push('widgetIds must contain unique supported widget IDs and widgetsEnabled must be boolean');
+    if (typeof value.widgetLayout !== 'string' || !validateWidgetLayout(value.widgetLayout).valid)
+        errors.push('widgetLayout must be valid bounded widget layout JSON');
+    if (!Number.isInteger(value.widgetOpacity) || value.widgetOpacity < 50 || value.widgetOpacity > 100)
+        errors.push('widgetOpacity must be an integer from 50 to 100');
+    if (!Number.isInteger(value.widgetCornerRadius) || value.widgetCornerRadius < 0 || value.widgetCornerRadius > 40)
+        errors.push('widgetCornerRadius must be an integer from 0 to 40');
+    if (!Number.isInteger(value.widgetSampleInterval) || value.widgetSampleInterval < 2 || value.widgetSampleInterval > 30)
+        errors.push('widgetSampleInterval must be an integer from 2 to 30 seconds');
+    if (typeof value.widgetNotes !== 'string' || value.widgetNotes.length > 8192 || value.widgetNotes.includes('\0'))
+        errors.push('widgetNotes must be local text no longer than 8 KiB');
+    if (typeof value.widgetEditShortcut !== 'string' || !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value.widgetEditShortcut))
+        errors.push('widgetEditShortcut must be a valid accelerator string');
+    if (typeof value.snapEnabled !== 'boolean' || typeof value.snapAutoTile !== 'boolean')
+        errors.push('Snap enable and auto-tile flags must be booleans');
+    if (!Number.isInteger(value.snapGap) || value.snapGap < 0 || value.snapGap > 64)
+        errors.push('snapGap must be an integer from 0 to 64 pixels');
+    if (!Array.isArray(value.snapShortcuts) || value.snapShortcuts.length !== SNAP_LAYOUT_IDS.length ||
+        value.snapShortcuts.some(shortcut => typeof shortcut !== 'string' || !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(shortcut)))
+        errors.push('snapShortcuts must provide eight valid accelerators in the documented layout order');
+    if (typeof value.snapFloatShortcut !== 'string' || !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value.snapFloatShortcut))
+        errors.push('snapFloatShortcut must be a valid accelerator string');
+    if (typeof value.spacesEnabled !== 'boolean') errors.push('spacesEnabled must be boolean');
+    const spaces = typeof value.spacesProfiles === 'string' ? validateSpacesDocument(value.spacesProfiles) : {valid: false, value: null};
+    if (!spaces.valid) errors.push('spacesProfiles must be valid workspaces, app groups, and placement rules');
+    if (typeof value.spacesActiveProfile !== 'string' || !spaces.value?.profiles.some(profile => profile.name === value.spacesActiveProfile))
+        errors.push('spacesActiveProfile must name a profile in spacesProfiles');
     return {valid: errors.length === 0, errors, value};
 }
 

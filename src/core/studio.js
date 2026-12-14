@@ -1,4 +1,4 @@
-import {validateConfig} from './config.js';
+import {DEFAULTS, validateConfig} from './config.js';
 import {THEME_PRESETS} from './theme-presets.js';
 import {parseThemeJson} from './theme-config.js';
 
@@ -34,6 +34,14 @@ export const STUDIO_SETTING_TYPES = Object.freeze({
     'command-enabled': 'boolean', 'toggle-command': 'strv', 'command-width': 'int',
     'command-opacity': 'int', 'command-corner-radius': 'int', 'command-animations': 'boolean',
     'command-file-search': 'boolean', 'command-documents': 'string',
+    'widgets-enabled': 'boolean', 'widget-ids': 'strv', 'widget-layout': 'string',
+    'widget-opacity': 'int', 'widget-corner-radius': 'int', 'widget-sample-interval': 'int',
+    'widget-notes': 'string', 'widget-edit-shortcut': 'strv',
+    'snap-enabled': 'boolean', 'snap-gap': 'int', 'snap-auto-tile': 'boolean',
+    'snap-left': 'strv', 'snap-right': 'strv', 'snap-top': 'strv', 'snap-bottom': 'strv',
+    'snap-top-left': 'strv', 'snap-top-right': 'strv', 'snap-bottom-left': 'strv', 'snap-bottom-right': 'strv',
+    'snap-float': 'strv',
+    'spaces-enabled': 'boolean', 'spaces-profiles': 'string', 'spaces-active-profile': 'string',
 });
 
 export const PROFILE_SETTING_KEYS = Object.freeze(
@@ -105,11 +113,22 @@ function configFields(values) {
         'command-width': ['commandWidth'], 'command-opacity': ['commandOpacity'],
         'command-corner-radius': ['commandCornerRadius'], 'command-animations': ['commandAnimations'],
         'command-file-search': ['commandFileSearch'], 'command-documents': ['commandDocuments'],
+        'widgets-enabled': ['widgetsEnabled'], 'widget-ids': ['widgetIds'], 'widget-layout': ['widgetLayout'],
+        'widget-opacity': ['widgetOpacity'], 'widget-corner-radius': ['widgetCornerRadius'],
+        'widget-sample-interval': ['widgetSampleInterval'], 'widget-notes': ['widgetNotes'],
+        'widget-edit-shortcut': ['widgetEditShortcut', value => value[0] ?? ''],
+        'snap-enabled': ['snapEnabled'], 'snap-gap': ['snapGap'], 'snap-auto-tile': ['snapAutoTile'],
+        'snap-float': ['snapFloatShortcut', value => value[0] ?? ''],
+        'spaces-enabled': ['spacesEnabled'], 'spaces-profiles': ['spacesProfiles'],
+        'spaces-active-profile': ['spacesActiveProfile'],
     };
     for (const [key, [name, transform]] of Object.entries(mappings)) {
         if (Object.hasOwn(values, key))
             result[name] = transform ? transform(values[key]) : values[key];
     }
+    const snapKeys = ['snap-left', 'snap-right', 'snap-top', 'snap-bottom', 'snap-top-left', 'snap-top-right', 'snap-bottom-left', 'snap-bottom-right'];
+    if (snapKeys.some(key => Object.hasOwn(values, key)))
+        result.snapShortcuts = snapKeys.map((key, index) => Object.hasOwn(values, key) ? values[key][0] ?? '' : DEFAULTS.snapShortcuts[index]);
     return result;
 }
 

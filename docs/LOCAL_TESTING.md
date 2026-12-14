@@ -62,8 +62,11 @@ gnome-extensions disable aura-desktop@auradesktop.local
 16. In Performance, try Lite, Balanced, and Ultra; verify individual animation and shadow overrides can be changed. Real-time blur is unavailable. On Lite, confirm Adaptive Colors and magnification turn off. Toggle Dock, Panel, Island, Control Center, and Command in Modules.
 17. Save a named desktop profile, change appearance/layout, restore it, then undo and redo changes. Reset a single setting and test Reset all after confirming the dialog.
 18. Check keyboard navigation, accessible names, overview/fullscreen behavior, multiple monitors, fractional scaling, and session lock/unlock.
-19. Disable the extension and confirm the native panel styling, indicators, dock actors, Island surface, Control Center menu, Command palette, timer, and keybindings return to their prior state.
-20. Re-enable, then verify user-level removal and recovery:
+19. In Widgets, independently enable the clock, calendar, battery, media, notes and focus cards; enable CPU or memory only when you want those samples. Enter edit mode with the configured shortcut, drag and resize cards, save a note, page the calendar, and verify layout/notes persist. Confirm resource sampling pauses in Overview and while locked, then resumes after returning.
+20. In Snap, configure gap and shortcuts, test all eight layouts on normal windows across monitors, float and restore a window, then opt into auto placement and open new windows. Confirm maximized/fullscreen, transient, non-movable and otherwise unsupported windows are skipped and GNOME still works after disabling Snap.
+21. In Spaces, import/export the profiles JSON, apply Work/Personal/Developer, verify application rules use only already-existing numbered workspaces, and launch a configured group. Confirm rules targeting a missing workspace are skipped and Aura does not create or rename workspaces.
+22. Disable the extension and confirm the native panel styling, indicators, dock actors, Island surface, Control Center menu, Command palette, Widgets, Snap keybindings, Spaces listeners, timers, and actors return to their prior state.
+23. Re-enable, then verify user-level removal and recovery:
 
    ```sh
    scripts/uninstall.sh
