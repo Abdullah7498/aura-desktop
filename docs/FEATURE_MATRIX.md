@@ -2,6 +2,8 @@
 
 “Implemented in source” means there is a code path, schema key and relevant Studio control. It does **not** mean the feature has run successfully in GNOME Shell 51.1. Every Shell-facing row requires Fedora runtime verification.
 
+Pre-installation verification checked module registrations in `src/core/runtime.js`, all 113 schema keys and types, defaults, package contents, and isolated script behavior. It did not execute a Shell-facing module. A missing hardware service or version-sensitive Shell API can still make an individual control unavailable; test each row on Fedora.
+
 | Area | Source classification | Scope and acceptance gap |
 | --- | --- | --- |
 | Core, lifecycle, settings, Safe | Implemented in source; runtime verification required | One extension and UUID, isolated module scopes, validated settings and snapshot recovery. Verify actual GSettings failures and repeated Shell enable/disable. |
@@ -20,5 +22,6 @@
 | Canvas | Preview only | Ordering document and native preview controls exist. Saved order is not applied as arbitrary physical component positions. Studio labels it “Layout preview.” |
 | Context and Flow | Implemented in source; runtime verification required | Context chooses existing profiles; Flow has allowlisted triggers/actions. No imported code or arbitrary commands. |
 | Morph | Partially implemented | Optional Aura actor opacity transition on preset change; no measured frame pacing or compositor transition guarantee. |
+| Adaptive Colors | Implemented in source; runtime verification required | Wallpaper change signals and native image decode feed accent extraction. Confirm image loading and resource cleanup on Fedora. |
 
 Studio exposes no blur, download progress, native panel relocation or workspace naming control. Canvas’s ordering controls affect its preview document; they should not be interpreted as a full desktop layout editor. Control Center’s Focus switch previously could become inert when every Focus-capable module was off; the audit fixes that path.

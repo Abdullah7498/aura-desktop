@@ -2,6 +2,15 @@
 
 These steps run on the target Fedora Workstation, not in the Codex Cloud container. Test in a separate GNOME user session or with a recoverable session before relying on the extension daily. Keep a terminal open so you can disable Aura if the Shell UI misbehaves.
 
+## First-installation checklist
+
+1. In a separate Fedora test user, verify `gnome-shell --version`, `gjs --version`, and `echo "$XDG_SESSION_TYPE"` match the target.
+2. From this reviewed branch, run `npm run check` and `npm run package`.
+3. Run `scripts/install.sh dist/aura-desktop@auradesktop.local`. Confirm its printed destination is under your home directory.
+4. Apply the Lite and module-off GSettings commands below **before** enabling Aura.
+5. Keep a terminal open. Run `gnome-extensions enable aura-desktop@auradesktop.local`, inspect its state and the journal, then turn modules on one at a time.
+6. If the Shell misbehaves, use [RECOVERY.md](RECOVERY.md). Record observed behavior and benchmark data before any wider use.
+
 ## Prerequisites
 
 Install the target desktop's own tools and development packages using Fedora packages: GNOME Shell 51.1, GJS 1.90.2, GTK4, Libadwaita, `glib2-devel`, Node.js, and `zip`/`unzip`. Confirm the live session with:
@@ -27,20 +36,22 @@ scripts/install.sh dist/aura-desktop@auradesktop.local
 
 The install script only writes to `~/.local/share/gnome-shell/extensions/` and puts any previous Aura installation in `~/.local/share/gnome-shell/aura-desktop-backups/`. It does not use `sudo` or change system files.
 
+For package and Cloud verification evidence, read [PREINSTALLATION_REPORT.md](PREINSTALLATION_REPORT.md). Recovery commands for a broken graphical session and a TTY are in [RECOVERY.md](RECOVERY.md).
+
 ## Cautious first launch
 
-Use a separate GNOME test user so its GSettings and other extensions do not affect your daily account. After installing, select Lite and start with optional modules off:
+Use a separate GNOME test user so its GSettings and other extensions do not affect your daily account. From that account, install the generated `dist/aura-desktop@auradesktop.local` directory. Before enabling, select Lite and turn Shell-facing modules off for a core startup smoke test:
 
 ```sh
 schema_dir="$HOME/.local/share/gnome-shell/extensions/aura-desktop@auradesktop.local/schemas"
 schema=org.gnome.shell.extensions.aura-desktop
 gsettings --schemadir "$schema_dir" set "$schema" performance-profile lite
-for key in island-enabled control-center-enabled command-enabled widgets-enabled snap-enabled spaces-enabled canvas-enabled context-enabled focus-enabled edge-enabled flow-enabled morph-enabled; do
+for key in dock-enabled panel-enabled island-enabled control-center-enabled command-enabled widgets-enabled snap-enabled spaces-enabled canvas-enabled context-enabled focus-enabled edge-enabled flow-enabled morph-enabled; do
     gsettings --schemadir "$schema_dir" set "$schema" "$key" false
 done
 ```
 
-Enable Aura, confirm the native panel still responds, and inspect the journal. Then turn on one optional module at a time through Studio and follow the checklist. Keep a terminal open with the disable command below. Existing GSettings values persist through install/uninstall/rollback; the scripts do not reset them.
+Enable Aura, confirm the native panel still responds, and inspect the journal. Then enable Dock, Panel, and each optional module one at a time through Studio and follow the checklist. Keep a terminal open with the disable command below. Existing GSettings values persist through install/uninstall/rollback; the scripts do not reset them.
 
 Enable and inspect the extension:
 
