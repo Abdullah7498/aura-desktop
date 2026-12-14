@@ -45,17 +45,19 @@ gnome-extensions disable aura-desktop@auradesktop.local
 ## Visual and interaction checklist
 
 1. Confirm the Shell enables the extension without JavaScript errors and the original top panel remains interactive.
-2. Open Preferences. Try all seven presets; switch System, Light, and Dark appearance; restart Preferences and confirm settings persist.
-3. Export the active theme JSON, import it unchanged, then alter a component radius, opacity, font size, and icon size within supported bounds. Confirm invalid contrast and unsupported keys are rejected.
+2. Open Aura Studio. Visit each page in the navigation list. Try all seven theme preview rows; switch System, Light, and Dark appearance; close and reopen Studio to confirm settings persist.
+3. Export the active theme JSON, import it unchanged, then alter a component color, radius, opacity, spacing, font size, and icon size within supported bounds. Confirm invalid contrast and unsupported keys are rejected and the previous configuration remains active.
 4. Enable wallpaper accent, change GNOME's wallpaper, and confirm the accent updates once per wallpaper change. Disable it and confirm the selected preset accent returns.
 5. Turn off GNOME animations and confirm Aura transitions stop. Check contrast for dock and panel in both appearances.
 6. Try all four dock edges, floating and attached layouts, and each connected monitor. Disconnect or disable the selected monitor and confirm the dock falls back to the primary display.
 7. Pin and unpin apps in GNOME Favorites. Confirm favorites and running apps appear, left click activates an existing window or launches the app, right click offers launch, pin/unpin, and quit, and running apps show an indicator.
 8. With autohide enabled, use the edge reveal strip, move onto the dock, then away. Repeat on all four edges. Try intelligent hide with windows overlapping and away from each dock edge. Try magnification with animations both enabled and disabled.
 9. In Aura Panel preferences, adjust style, height, margins, Aura workspace/app indicators and their order. Confirm the native clock, quick settings, and system status controls remain functional.
-10. Check keyboard navigation, accessible names, overview/fullscreen behavior, multiple monitors, fractional scaling, and session lock/unlock.
-11. Disable the extension and confirm the native panel styling, indicators, dock actors, and keybinding return to their prior state.
-12. Re-enable, then verify user-level removal and recovery:
+10. In Performance, try Lite, Balanced, and Ultra; verify individual animation and shadow overrides can be changed. Real-time blur is unavailable. On Lite, confirm Adaptive Colors and magnification turn off. Toggle Dock and Panel in Modules.
+11. Save a named desktop profile, change appearance/layout, restore it, then undo and redo changes. Reset a single setting and test Reset all after confirming the dialog.
+12. Check keyboard navigation, accessible names, overview/fullscreen behavior, multiple monitors, fractional scaling, and session lock/unlock.
+13. Disable the extension and confirm the native panel styling, indicators, dock actors, and keybinding return to their prior state.
+14. Re-enable, then verify user-level removal and recovery:
 
    ```sh
    scripts/uninstall.sh

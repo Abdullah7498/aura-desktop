@@ -8,6 +8,8 @@ import {FloatingDock} from '../modules/dock.js';
 import {AuraPanel} from '../modules/panel.js';
 import {AdaptiveAccent} from './adaptive-accent.js';
 import * as Shell51 from '../compat/shell51.js';
+import GLib from 'gi://GLib';
+import {applyPerformanceSettings} from './performance.js';
 
 export class AuraRuntime {
     constructor(extension) {
@@ -33,16 +35,17 @@ export class AuraRuntime {
         const document = readThemeDocument(settings);
         if (!document.adaptiveAccent)
             this._adaptiveAccent = null;
-        const theme = resolveTheme(document, {
+        const theme = applyPerformanceSettings(resolveTheme(document, {
             systemScheme: Shell51.systemColorScheme(this._interfaceSettings),
             reducedMotion: Shell51.reducedMotion(this._interfaceSettings),
             adaptiveAccent: this._adaptiveAccent,
-        });
+        }), layout);
         return {layout, document, theme};
     }
 
     _start(settings, {layout, document, theme: resolvedTheme}) {
         const lifecycle = new Lifecycle({onError: reportAuraError});
+        lifecycle.add(() => this._cancelScheduledRefresh());
         const theme = new ThemeEngine(resolvedTheme);
         lifecycle.add(() => theme.clear());
         const modules = new ModuleManager(lifecycle);
@@ -50,8 +53,10 @@ export class AuraRuntime {
         this._settings = settings;
         this._theme = theme;
         this._modules = modules;
-        modules.register('panel', scope => new AuraPanel(scope, layout, theme));
-        modules.register('dock', scope => new FloatingDock(scope, theme, layout, settings));
+        if (layout.panelEnabled)
+            modules.register('panel', scope => new AuraPanel(scope, layout, theme));
+        if (layout.dockEnabled)
+            modules.register('dock', scope => new FloatingDock(scope, theme, layout, settings));
         if (document.adaptiveAccent) {
             modules.register('adaptive-colors', scope => {
                 this._adaptiveProvider = new AdaptiveAccent(scope, this._interfaceSettings, accent => {
@@ -64,9 +69,9 @@ export class AuraRuntime {
             });
         }
         modules.startAll();
-        lifecycle.connect(settings, 'changed', () => this._refresh());
-        lifecycle.connect(this._interfaceSettings, 'changed::color-scheme', () => this._refresh());
-        lifecycle.connect(this._interfaceSettings, 'changed::enable-animations', () => this._refresh());
+        lifecycle.connect(settings, 'changed', () => this._scheduleRefresh());
+        lifecycle.connect(this._interfaceSettings, 'changed::color-scheme', () => this._scheduleRefresh());
+        lifecycle.connect(this._interfaceSettings, 'changed::enable-animations', () => this._scheduleRefresh());
         this._adaptiveProvider?.refresh();
     }
 
@@ -83,6 +88,23 @@ export class AuraRuntime {
         this._start(settings, config);
     }
 
+    _scheduleRefresh() {
+        if (this._refreshSource)
+            return;
+        this._refreshSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._refreshSource = 0;
+            this._refresh();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _cancelScheduledRefresh() {
+        if (!this._refreshSource)
+            return;
+        GLib.source_remove(this._refreshSource);
+        this._refreshSource = 0;
+    }
+
     disable({preserveAdaptive = false} = {}) {
         if (!this._lifecycle) {
             if (!preserveAdaptive) {
@@ -93,6 +115,7 @@ export class AuraRuntime {
         }
         const lifecycle = this._lifecycle;
         this._lifecycle = null;
+        this._cancelScheduledRefresh();
         try { lifecycle.dispose(); } catch (error) {
             reportAuraError(error, {module: 'runtime', phase: 'disable'});
         } finally {

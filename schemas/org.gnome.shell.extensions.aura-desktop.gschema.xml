@@ -8,6 +8,7 @@
     <key name="dock-autohide" type="b"><default>true</default><summary>Automatically hide the dock</summary></key>
     <key name="dock-intelligent-hide" type="b"><default>false</default><summary>Hide the dock when a focused window overlaps it</summary></key>
     <key name="dock-magnify" type="b"><default>false</default><summary>Magnify hovered dock icons</summary></key>
+    <key name="dock-enabled" type="b"><default>true</default><summary>Enable the Aura Dock module</summary></key>
     <key name="toggle-dock" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;d']</default><summary>Toggle Aura dock visibility</summary></key>
     <key name="theme-preset" type="s"><default>'signature'</default><summary>Aura Signature preset</summary></key>
     <key name="theme-appearance" type="s"><default>'system'</default><summary>Theme light or dark appearance</summary></key>
@@ -18,6 +19,11 @@
     <key name="panel-margin" type="i"><default>8</default><range min="0" max="48"/><summary>Floating panel margin</summary></key>
     <key name="panel-show-workspaces" type="b"><default>true</default><summary>Show Aura workspace indicator</summary></key>
     <key name="panel-show-app-menu" type="b"><default>true</default><summary>Show Aura applications button</summary></key>
+    <key name="panel-enabled" type="b"><default>true</default><summary>Enable the Aura Panel module</summary></key>
     <key name="panel-component-order" type="as"><default>['workspaces', 'applications']</default><summary>Order of Aura-owned panel components</summary></key>
+    <key name="performance-profile" type="s"><default>'balanced'</default><choices><choice value='lite'/><choice value='balanced'/><choice value='ultra'/></choices><summary>Aura performance profile</summary></key>
+    <key name="performance-animation-duration" type="i"><default>-1</default><range min="-1" max="500"/><summary>Animation duration override, or -1 for profile default</summary></key>
+    <key name="performance-shadow-mode" type="s"><default>'profile'</default><choices><choice value='profile'/><choice value='off'/><choice value='on'/></choices><summary>Shadow override or profile default</summary></key>
+    <key name="profiles-json" type="s"><default>''</default><summary>Validated named Aura desktop profiles</summary></key>
   </schema>
 </schemalist>

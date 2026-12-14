@@ -1,219 +1,795 @@
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk?version=4.0';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {THEME_PRESETS} from './src/core/theme-presets.js';
-import {exportThemeDocument, parseThemeJson} from './src/core/theme-config.js';
+import {exportThemeDocument, parseThemeJson, validateThemeDocument} from './src/core/theme-config.js';
 import {validateConfig} from './src/core/config.js';
+import {ConfigurationHistory, parseProfilesJson, readStudioValues, saveProfile, deleteProfile,
+    STUDIO_SETTING_TYPES} from './src/core/studio.js';
 
 const PRESET_LABELS = {
     signature: 'Aura Signature', glass: 'Aura Glass', mono: 'Aura Mono',
     frost: 'Aura Frost', developer: 'Aura Developer', zen: 'Aura Zen', fluent: 'Aura Fluent',
 };
+const THEME_IDS = Object.keys(THEME_PRESETS);
+const APPEARANCES = ['system', 'light', 'dark'];
+const PERFORMANCE_PROFILES = ['lite', 'balanced', 'ultra'];
+const PROFILE_DURATIONS = {lite: 70, balanced: 160, ultra: 260};
 
-function writeSettings(settings, values) {
-    settings.delay();
+function hexToRgba(hex) {
+    const rgba = new Gdk.RGBA();
+    rgba.parse(hex);
+    return rgba;
+}
+
+function rgbaToHex(rgba) {
+    const channel = value => Math.max(0, Math.min(255, Math.round(value * 255))).toString(16).padStart(2, '0');
+    return `#${channel(rgba.red)}${channel(rgba.green)}${channel(rgba.blue)}`;
+}
+
+function themeDocument(settings) {
+    return exportThemeDocument(settings.get_string('theme-preset'), settings.get_string('theme-appearance'),
+        settings.get_boolean('adaptive-accent'), settings.get_string('theme-json'));
+}
+
+function setStatus(label, text, isError = false) {
+    label.label = text;
+    if (isError) label.add_css_class('error');
+    else label.remove_css_class('error');
+}
+
+function addStatus(group) {
+    const label = new Gtk.Label({xalign: 0, wrap: true, selectable: true, margin_top: 4, margin_bottom: 4});
+    label.add_css_class('dim-label');
+    group.add(label);
+    return label;
+}
+
+function bindSetting(settings, key, row, property) {
+    settings.bind(key, row, property, Gio.SettingsBindFlags.DEFAULT);
+}
+
+function connectTracked(settings, signal, callback, tracked) {
+    const id = settings.connect(signal, callback);
+    tracked.push([settings, id]);
+    return id;
+}
+
+function runSafely(action, status, onSuccess = 'Saved.') {
     try {
-        for (const [key, value] of Object.entries(values)) {
-            const accepted = typeof value === 'boolean' ? settings.set_boolean(key, value) :
-                typeof value === 'number' ? settings.set_int(key, value) : settings.set_string(key, value);
-            if (!accepted)
-                throw new Error(`Could not save ${key}`);
-        }
-        settings.apply();
+        action();
+        if (status) setStatus(status, onSuccess);
+        return true;
     } catch (error) {
-        settings.revert();
-        throw error;
+        if (status) setStatus(status, error.message, true);
+        return false;
     }
+}
+
+function addResetSuffix(row, history, keys, status) {
+    if (typeof row.add_suffix !== 'function')
+        return;
+    const button = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER});
+    button.add_css_class('flat');
+    button.connect('clicked', () => runSafely(() => history.reset(keys), status, 'Restored the default value.'));
+    row.add_suffix(button);
+}
+
+function makePage(window, title, iconName, description) {
+    const page = new Adw.PreferencesPage({title, icon_name: iconName});
+    if (description)
+        page.add(new Adw.PreferencesGroup({description}));
+    window.add(page);
+    return page;
+}
+
+function makeGroup(page, title, description = '') {
+    const group = new Adw.PreferencesGroup({title, description});
+    page.add(group);
+    return group;
+}
+
+function makeActionRow(group, title, subtitle = '') {
+    const row = new Adw.ActionRow({title, subtitle});
+    group.add(row);
+    return row;
+}
+
+function makeCombo(group, {title, values, labels = values, selected, onChange, reset, status, tracked, settings, settingKey,
+    successMessage = 'Saved.'}) {
+    const model = new Gtk.StringList();
+    labels.forEach(label => model.append(label));
+    const row = new Adw.ComboRow({title, model});
+    let syncing = false;
+    row.selected = Math.max(0, selected);
+    row.connect('notify::selected', () => {
+        if (syncing)
+            return;
+        const value = values[row.selected];
+        if (value !== undefined)
+            runSafely(() => onChange(value), status, successMessage);
+    });
+    row._auraSyncSelected = index => {
+        syncing = true;
+        row.selected = index;
+        syncing = false;
+    };
+    if (settingKey) {
+        connectTracked(settings, `changed::${settingKey}`, () => {
+            const current = settings.get_string(settingKey);
+            const index = values.indexOf(current);
+            if (index >= 0 && row.selected !== index)
+                row._auraSyncSelected(index);
+        }, tracked);
+    }
+    group.add(row);
+    if (reset)
+        addResetSuffix(row, reset.history, reset.keys, status);
+    return row;
+}
+
+function makeColorControl(group, title, value, onChange, {status, onReject, onReset} = {}) {
+    const row = new Adw.ActionRow({title});
+    const dialog = new Adw.ColorDialog({with_alpha: false});
+    const button = new Adw.ColorDialogButton({dialog, rgba: hexToRgba(value), valign: Gtk.Align.CENTER});
+    row.add_suffix(button);
+    if (onReset) {
+        const reset = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER});
+        reset.add_css_class('flat');
+        reset.connect('clicked', () => runSafely(onReset, status, `${title} restored to the theme default.`));
+        row.add_suffix(reset);
+    }
+    row.activatable_widget = button;
+    group.add(row);
+    let updating = false;
+    button.connect('notify::rgba', () => {
+        if (updating)
+            return;
+        const chosen = rgbaToHex(button.rgba);
+        const accepted = runSafely(() => onChange(chosen), status, `${title} updated.`);
+        if (!accepted) {
+            updating = true;
+            button.rgba = hexToRgba(onReject());
+            updating = false;
+        }
+    });
+    return {row, button, refresh(hex) {
+        updating = true;
+        button.rgba = hexToRgba(hex);
+        updating = false;
+    }};
+}
+
+function updateTheme(history, settings, mutator) {
+    const document = themeDocument(settings);
+    mutator(document);
+    const validation = validateThemeDocument(document);
+    if (!validation.valid)
+        throw new TypeError(validation.errors.join('; '));
+    history.apply({'theme-json': JSON.stringify(validation.value)});
+}
+
+function effectiveToken(document, component, token) {
+    return document.components[component]?.[token] ?? document.tokens[token];
+}
+
+function makeThemeSlider(group, {title, component, token, min, max, step, settings, history,
+    status, tracked, timers}) {
+    const row = new Adw.ActionRow({title});
+    const scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, min, max, step);
+    scale.set_draw_value(true);
+    scale.set_value_pos(Gtk.PositionType.RIGHT);
+    scale.set_width_request(190);
+    scale.set_digits(step < 1 ? 2 : 0);
+    scale.set_value(effectiveToken(themeDocument(settings), component, token));
+    row.add_suffix(scale);
+    const reset = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER});
+    reset.add_css_class('flat');
+    reset.connect('clicked', () => {
+        if (source) {
+            GLib.source_remove(source);
+            timers.delete(source);
+            source = 0;
+        }
+        runSafely(() => updateTheme(history, settings, document => {
+            if (document.components[component]) {
+                delete document.components[component][token];
+                if (Object.keys(document.components[component]).length === 0)
+                    delete document.components[component];
+            }
+        }), status, `${title} restored to the theme default.`);
+    });
+    row.add_suffix(reset);
+    group.add(row);
+    let updating = false;
+    let source = 0;
+    const refresh = () => {
+        updating = true;
+        scale.set_value(effectiveToken(themeDocument(settings), component, token));
+        updating = false;
+    };
+    scale.connect('value-changed', () => {
+        if (updating)
+            return;
+        if (source) {
+            GLib.source_remove(source);
+            timers.delete(source);
+        }
+        source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
+            timers.delete(source);
+            source = 0;
+            const chosen = token === 'opacity' ? Number(scale.get_value().toFixed(2)) : Math.round(scale.get_value());
+            runSafely(() => updateTheme(history, settings, document => {
+                document.components[component] ??= {};
+                document.components[component][token] = chosen;
+            }), status, `${title} updated.`);
+            if (status?.has_css_class('error'))
+                refresh();
+            return GLib.SOURCE_REMOVE;
+        });
+        timers.add(source);
+    });
+    connectTracked(settings, 'changed::theme-json', refresh, tracked);
+    connectTracked(settings, 'changed::theme-preset', refresh, tracked);
+    return row;
+}
+
+function addSettingCombo(group, {settings, history, key, title, values, labels, type = 'string', tracked, status}) {
+    const getter = type === 'int' ? () => settings.get_int(key) :
+        type === 'strv' ? () => settings.get_strv(key) : () => settings.get_string(key);
+    const setter = value => history.apply({[key]: value});
+    const current = getter();
+    const selected = values.findIndex(value => Array.isArray(value) ? JSON.stringify(value) === JSON.stringify(current) : value === current);
+    const row = makeCombo(group, {title, values, labels, selected, onChange: setter,
+        settingKey: type === 'string' ? key : null, tracked, settings, status,
+        reset: {history, keys: [key]}});
+    if (type !== 'string') {
+        connectTracked(settings, `changed::${key}`, () => {
+            const latest = getter();
+            const index = values.findIndex(value => Array.isArray(value) ? JSON.stringify(value) === JSON.stringify(latest) : value === latest);
+            if (index >= 0 && row.selected !== index)
+                row._auraSyncSelected(index);
+        }, tracked);
+    }
+    return row;
+}
+
+function addSwitch(group, {settings, history, key, title, subtitle = '', tracked, status}) {
+    const row = new Adw.SwitchRow({title, subtitle});
+    bindSetting(settings, key, row, 'active');
+    addResetSuffix(row, history, [key], status);
+    group.add(row);
+    return row;
+}
+
+function addSpin(group, {settings, history, key, title, subtitle = '', min, max, step = 1, tracked, status}) {
+    const row = new Adw.SpinRow({title, subtitle,
+        adjustment: new Gtk.Adjustment({lower: min, upper: max, step_increment: step, page_increment: step * 4})});
+    bindSetting(settings, key, row, 'value');
+    addResetSuffix(row, history, [key], status);
+    group.add(row);
+    return row;
+}
+
+function addSettingSlider(group, {settings, history, key, title, min, max, step = 1,
+    status, tracked, timers}) {
+    const row = new Adw.ActionRow({title});
+    const scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, min, max, step);
+    scale.set_draw_value(true);
+    scale.set_value_pos(Gtk.PositionType.RIGHT);
+    scale.set_digits(0);
+    scale.set_width_request(200);
+    row.add_suffix(scale);
+    group.add(row);
+    addResetSuffix(row, history, [key], status);
+    let syncing = false;
+    let source = 0;
+    const refresh = () => {
+        syncing = true;
+        scale.set_value(settings.get_int(key));
+        syncing = false;
+    };
+    refresh();
+    scale.connect('value-changed', () => {
+        if (syncing)
+            return;
+        if (source) {
+            GLib.source_remove(source);
+            timers.delete(source);
+        }
+        source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 160, () => {
+            timers.delete(source);
+            source = 0;
+            runSafely(() => history.apply({[key]: Math.round(scale.get_value())}), status);
+            return GLib.SOURCE_REMOVE;
+        });
+        timers.add(source);
+    });
+    connectTracked(settings, `changed::${key}`, refresh, tracked);
+    return row;
+}
+
+function makePresetPreview(preset) {
+    const area = new Gtk.DrawingArea({content_width: 116, content_height: 28, hexpand: false});
+    const tokens = preset.tokens;
+    const colors = [tokens.accentLight, tokens.backgroundLight, tokens.foregroundLight,
+        tokens.accentDark, tokens.backgroundDark, tokens.foregroundDark];
+    area.set_draw_func((_area, cr, width, height) => {
+        const gap = 4;
+        const chipWidth = (width - gap * (colors.length - 1)) / colors.length;
+        colors.forEach((hex, index) => {
+            const red = Number.parseInt(hex.slice(1, 3), 16) / 255;
+            const green = Number.parseInt(hex.slice(3, 5), 16) / 255;
+            const blue = Number.parseInt(hex.slice(5, 7), 16) / 255;
+            cr.setSourceRGB(red, green, blue);
+            cr.rectangle(index * (chipWidth + gap), 0, chipWidth, height);
+            cr.fill();
+        });
+    });
+    return area;
+}
+
+function addPreviewRow(group, id, settings, history, tracked) {
+    const row = new Adw.ActionRow({title: PRESET_LABELS[id], activatable: true});
+    row.add_suffix(makePresetPreview(THEME_PRESETS[id]));
+    const refresh = () => { row.subtitle = settings.get_string('theme-preset') === id ?
+        'Selected · Light and dark preview' : 'Light and dark color preview'; };
+    refresh();
+    connectTracked(settings, 'changed::theme-preset', refresh, tracked);
+    row.connect('activated', () => {
+        try { history.apply({'theme-preset': id, 'theme-json': ''}); } catch (error) { logError(error); }
+    });
+    group.add(row);
+}
+
+function addIndividualReset(group, history, status) {
+    const keys = Object.keys(STUDIO_SETTING_TYPES);
+    const model = new Gtk.StringList();
+    keys.forEach(key => model.append(key.replaceAll('-', ' ')));
+    const row = new Adw.ActionRow({title: 'Reset one setting', subtitle: 'Select a stored setting to restore its schema default.'});
+    const dropdown = new Gtk.DropDown({model, valign: Gtk.Align.CENTER});
+    row.add_suffix(dropdown);
+    const reset = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER});
+    row.add_suffix(reset);
+    group.add(row);
+    reset.connect('clicked', () => {
+        const key = keys[dropdown.selected];
+        if (key)
+            runSafely(() => history.reset([key]), status, `${key} restored to its default.`);
+    });
+}
+
+function addResetAll(group, history, parent, status) {
+    const row = new Adw.ActionRow({title: 'Reset all Aura settings',
+        subtitle: 'Restore defaults and remove saved profiles.'});
+    const button = new Gtk.Button({label: 'Reset all', valign: Gtk.Align.CENTER});
+    button.add_css_class('destructive-action');
+    row.add_suffix(button);
+    row.activatable_widget = button;
+    button.connect('clicked', () => {
+        const dialog = new Gtk.MessageDialog({transient_for: parent, modal: true,
+            message_type: Gtk.MessageType.WARNING, buttons: Gtk.ButtonsType.CANCEL,
+            text: 'Reset all Aura settings?', secondary_text: 'This restores every setting to its default and deletes saved profiles.'});
+        dialog.add_button('Reset All', Gtk.ResponseType.ACCEPT);
+        dialog.connect('response', (_dialog, response) => {
+            dialog.close();
+            if (response === Gtk.ResponseType.ACCEPT)
+                runSafely(() => history.resetAll(), status, 'All Aura settings were restored.');
+        });
+        dialog.present();
+    });
+    group.add(row);
 }
 
 export default class AuraPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
+        window.set_title('Aura Studio');
         const settings = this.getSettings();
-        const page = new Adw.PreferencesPage({title: 'Aura Signature', icon_name: 'applications-graphics-symbolic'});
-        const themeGroup = new Adw.PreferencesGroup({title: 'Theme', description: 'Visual themes are independent of desktop layouts.'});
-        const layoutGroup = new Adw.PreferencesGroup({title: 'Desktop Layout'});
-        const brand = new Adw.ActionRow({title: 'Aura Desktop', subtitle: 'Elegance without limits.'});
+        const tracked = [];
+        const timers = new Set();
+        const status = {};
+        const history = new ConfigurationHistory(settings, {onError: error => logError(error, '[Aura Studio] configuration')});
+        window.connect('close-request', () => {
+            for (const source of timers)
+                GLib.source_remove(source);
+            timers.clear();
+            history.dispose();
+            for (const [object, id] of tracked)
+                object.disconnect(id);
+            return false;
+        });
+
+        const overview = makePage(window, 'Overview', 'applications-graphics-symbolic', 'Aura Studio keeps visual themes separate from desktop layout. Changes apply live and can be undone during this session.');
+        const overviewGroup = makeGroup(overview, 'Aura Desktop', 'Elegance without limits.');
+        const brand = makeActionRow(overviewGroup, 'Aura Studio', `Version ${this.metadata.version ?? 'development'} · Native GTK4 and Libadwaita preferences`);
         const mark = Gtk.Image.new_from_file(this.dir.get_child('assets').get_child('icons').get_child('aura-mark.svg').get_path());
         mark.set_pixel_size(36);
         brand.add_prefix(mark);
-        themeGroup.add(brand);
-        const themeIds = Object.keys(THEME_PRESETS);
-        const presetModel = new Gtk.StringList();
-        themeIds.forEach(id => presetModel.append(PRESET_LABELS[id]));
-        const presetRow = new Adw.ComboRow({title: 'Preset', model: presetModel});
-        presetRow.selected = Math.max(0, themeIds.indexOf(settings.get_string('theme-preset')));
-        presetRow.connect('notify::selected', () => {
-            const id = themeIds[presetRow.selected];
-            if (id && id !== settings.get_string('theme-preset'))
-                writeSettings(settings, {'theme-json': '', 'theme-preset': id});
-        });
-        themeGroup.add(presetRow);
+        const historyRow = makeActionRow(overviewGroup, 'Configuration history', 'Undo and redo Aura settings changed while this window is open.');
+        const undo = new Gtk.Button({label: 'Undo', valign: Gtk.Align.CENTER});
+        const redo = new Gtk.Button({label: 'Redo', valign: Gtk.Align.CENTER});
+        historyRow.add_suffix(undo);
+        historyRow.add_suffix(redo);
+        const updateHistoryButtons = () => {
+            undo.sensitive = history.canUndo;
+            redo.sensitive = history.canRedo;
+        };
+        undo.connect('clicked', () => { runSafely(() => history.undo(), status.overview, 'Change undone.'); updateHistoryButtons(); });
+        redo.connect('clicked', () => { runSafely(() => history.redo(), status.overview, 'Change restored.'); updateHistoryButtons(); });
+        status.overview = addStatus(overviewGroup);
+        let historyRefreshSource = 0;
+        connectTracked(settings, 'changed', () => {
+            if (historyRefreshSource)
+                return;
+            historyRefreshSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                timers.delete(historyRefreshSource);
+                historyRefreshSource = 0;
+                updateHistoryButtons();
+                return GLib.SOURCE_REMOVE;
+            });
+            timers.add(historyRefreshSource);
+        }, tracked);
+        const overviewTheme = makeActionRow(overviewGroup, 'Active theme', PRESET_LABELS[settings.get_string('theme-preset')] ?? 'Aura Signature');
+        connectTracked(settings, 'changed::theme-preset', () => {
+            overviewTheme.subtitle = PRESET_LABELS[settings.get_string('theme-preset')] ?? 'Aura Signature';
+        }, tracked);
 
-        const appearanceModel = new Gtk.StringList();
-        ['System', 'Light', 'Dark'].forEach(value => appearanceModel.append(value));
-        const appearanceValues = ['system', 'light', 'dark'];
-        const appearanceRow = new Adw.ComboRow({title: 'Appearance', model: appearanceModel});
-        appearanceRow.selected = Math.max(0, appearanceValues.indexOf(settings.get_string('theme-appearance')));
-        appearanceRow.connect('notify::selected', () => {
-            const value = appearanceValues[appearanceRow.selected];
-            if (value && value !== settings.get_string('theme-appearance'))
-                settings.set_string('theme-appearance', value);
-        });
-        themeGroup.add(appearanceRow);
+        const appearance = makePage(window, 'Appearance', 'applications-graphics-symbolic', 'Choose a color scheme and review appearance behavior.');
+        const appearanceGroup = makeGroup(appearance, 'Appearance');
+        addSettingCombo(appearanceGroup, {settings, history, key: 'theme-appearance', title: 'Color scheme',
+            values: APPEARANCES, labels: ['Follow system', 'Light', 'Dark'], status: status.appearance ??= addStatus(appearanceGroup), tracked});
+        makeActionRow(appearanceGroup, 'Wallpaper accent', 'Enable this in Modules to sample a local wallpaper when it changes.');
+        makeActionRow(appearanceGroup, 'Application compatibility', 'Aura styles its own Shell surfaces. It does not force themes onto GTK, Qt, or Electron applications.');
 
-        const adaptiveRow = new Adw.SwitchRow({title: 'Wallpaper accent', subtitle: 'Sample a local wallpaper when it changes'});
-        settings.bind('adaptive-accent', adaptiveRow, 'active', 0);
-        themeGroup.add(adaptiveRow);
-
-        const jsonGroup = new Adw.PreferencesGroup({title: 'Theme JSON', description: 'Import a validated theme document or export the current preset and overrides.'});
+        const themes = makePage(window, 'Themes', 'applications-graphics-symbolic', 'Choose an Aura preset or import and export a validated declarative theme document.');
+        const presetGroup = makeGroup(themes, 'Theme presets', 'Selecting a preset clears imported overrides.');
+        THEME_IDS.forEach(id => addPreviewRow(presetGroup, id, settings, history, tracked));
+        const themeFileGroup = makeGroup(themes, 'Theme JSON', 'Only validated JSON values are accepted; theme code and CSS are never executed.');
         const jsonView = new Gtk.TextView({wrap_mode: Gtk.WrapMode.WORD_CHAR, monospace: true,
-            top_margin: 8, bottom_margin: 8, left_margin: 8, right_margin: 8});
-        const scroller = new Gtk.ScrolledWindow({min_content_height: 180, child: jsonView,
-            hexpand: true, vexpand: true});
-        const editorRow = new Adw.ActionRow({title: 'Declarative theme document', subtitle: 'Export fills this editor. Copy or paste JSON here.'});
-        editorRow.add_suffix(scroller);
-        jsonGroup.add(editorRow);
-        const actions = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 8,
+            top_margin: 8, bottom_margin: 8, left_margin: 8, right_margin: 8, vexpand: true});
+        const scroller = new Gtk.ScrolledWindow({min_content_height: 160, child: jsonView, hexpand: true, vexpand: true});
+        const jsonRow = makeActionRow(themeFileGroup, 'Theme document', 'Copy an exported document or paste JSON to import it.');
+        jsonRow.add_suffix(scroller);
+        const themeActions = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 8,
             margin_top: 8, margin_bottom: 8, margin_start: 12, margin_end: 12});
         const importButton = new Gtk.Button({label: 'Import JSON'});
         const exportButton = new Gtk.Button({label: 'Export JSON'});
-        const message = new Gtk.Label({xalign: 0, wrap: true, hexpand: true});
-        actions.append(importButton);
-        actions.append(exportButton);
-        actions.append(message);
-        jsonGroup.add(actions);
+        const resetTheme = new Gtk.Button({label: 'Reset theme overrides'});
+        themeActions.append(importButton);
+        themeActions.append(exportButton);
+        themeActions.append(resetTheme);
+        themeFileGroup.add(themeActions);
+        status.themes = addStatus(themeFileGroup);
         importButton.connect('clicked', () => {
             const [start, end] = jsonView.buffer.get_bounds();
-            const result = parseThemeJson(jsonView.buffer.get_text(start, end, false));
-            if (!result.valid) {
-                message.label = result.errors.join('\n');
-                message.add_css_class('error');
+            const parsed = parseThemeJson(jsonView.buffer.get_text(start, end, false));
+            if (!parsed.valid) {
+                setStatus(status.themes, parsed.errors.join('\n'), true);
                 return;
             }
-            const document = result.value;
-            try {
-                writeSettings(settings, {
-                    'theme-preset': document.preset,
-                    'theme-appearance': document.appearance,
-                    'adaptive-accent': document.adaptiveAccent,
-                    'theme-json': JSON.stringify(document),
-                });
-                presetRow.selected = themeIds.indexOf(document.preset);
-                appearanceRow.selected = appearanceValues.indexOf(document.appearance);
-                message.label = 'Theme imported.';
-                message.remove_css_class('error');
-            } catch (error) {
-                message.label = error.message;
-                message.add_css_class('error');
-            }
+            const document = parsed.value;
+            runSafely(() => history.apply({
+                'theme-preset': document.preset,
+                'theme-appearance': document.appearance,
+                'adaptive-accent': document.adaptiveAccent,
+                'theme-json': JSON.stringify(document),
+            }), status.themes, 'Theme imported and applied.');
         });
         exportButton.connect('clicked', () => {
-            const document = exportThemeDocument(
-                settings.get_string('theme-preset'), settings.get_string('theme-appearance'),
-                settings.get_boolean('adaptive-accent'), settings.get_string('theme-json'));
-            jsonView.buffer.set_text(JSON.stringify(document, null, 2), -1);
-            message.label = 'Export ready. Copy the JSON from the editor.';
-            message.remove_css_class('error');
+            jsonView.buffer.set_text(JSON.stringify(themeDocument(settings), null, 2), -1);
+            setStatus(status.themes, 'Export ready. Copy the JSON from the editor.');
         });
+        resetTheme.connect('clicked', () => runSafely(() => history.reset(['theme-json']), status.themes, 'Theme overrides reset.'));
+        connectTracked(settings, 'changed::theme-json', () => setStatus(status.themes, 'Theme changes are applied live.'), tracked);
 
-        const positionModel = new Gtk.StringList();
-        ['Top', 'Bottom', 'Left', 'Right'].forEach(value => positionModel.append(value));
-        const positionRow = new Adw.ComboRow({title: 'Dock position', model: positionModel});
-        settings.bind('dock-position', positionRow, 'selected', 0);
-        layoutGroup.add(positionRow);
+        const colors = makePage(window, 'Colors', 'applications-graphics-symbolic', 'Color edits pass contrast validation before being applied.');
+        const globalColors = makeGroup(colors, 'Palette accents', 'These are the light and dark accent tokens for the selected theme.');
+        status.colors = addStatus(globalColors);
+        const accentControls = {};
+        for (const [title, token] of [['Light accent', 'accentLight'], ['Dark accent', 'accentDark']]) {
+            const document = themeDocument(settings);
+            accentControls[token] = makeColorControl(globalColors, title, document.tokens[token], chosen => {
+                updateTheme(history, settings, theme => { theme.tokens[token] = chosen; });
+            }, {status: status.colors, onReject: () => themeDocument(settings).tokens[token], onReset: () => {
+                const preset = settings.get_string('theme-preset');
+                updateTheme(history, settings, theme => { theme.tokens[token] = THEME_PRESETS[preset].tokens[token]; });
+            }});
+        }
+        const componentColors = makeGroup(colors, 'Component overrides', 'Dock and Panel colors can be customized independently. Contrast is checked for both light and dark appearances.');
+        const componentColorControls = {};
+        for (const component of ['dock', 'panel']) {
+            const group = makeGroup(colors, `${component === 'dock' ? 'Dock' : 'Panel'} colors`);
+            for (const [label, token] of [['Accent', 'accentColor'], ['Background', 'backgroundColor'], ['Foreground', 'foregroundColor']]) {
+                const document = themeDocument(settings);
+                const base = document.tokens;
+                const fallback = token === 'accentColor' ? base.accentLight :
+                    token === 'backgroundColor' ? base.backgroundLight : base.foregroundLight;
+                const initial = document.components[component]?.[token] ?? fallback;
+                componentColorControls[`${component}.${token}`] = makeColorControl(group, `${component} ${label}`, initial, chosen => {
+                    updateTheme(history, settings, theme => {
+                        theme.components[component] ??= {};
+                        theme.components[component][token] = chosen;
+                    });
+                }, {status: status.colors, onReject: () => {
+                    const current = themeDocument(settings);
+                    return current.components[component]?.[token] ?? (token === 'accentColor' ? current.tokens.accentLight :
+                        token === 'backgroundColor' ? current.tokens.backgroundLight : current.tokens.foregroundLight);
+                }, onReset: () => updateTheme(history, settings, theme => {
+                    if (theme.components[component]) {
+                        delete theme.components[component][token];
+                        if (Object.keys(theme.components[component]).length === 0)
+                            delete theme.components[component];
+                    }
+                })});
+            }
+        }
+        const refreshColorControls = () => {
+            const current = themeDocument(settings);
+            for (const token of ['accentLight', 'accentDark'])
+                accentControls[token].refresh(current.tokens[token]);
+            for (const component of ['dock', 'panel']) {
+                for (const token of ['accentColor', 'backgroundColor', 'foregroundColor']) {
+                    const fallback = token === 'accentColor' ? current.tokens.accentLight :
+                        token === 'backgroundColor' ? current.tokens.backgroundLight : current.tokens.foregroundLight;
+                    componentColorControls[`${component}.${token}`].refresh(current.components[component]?.[token] ?? fallback);
+                }
+            }
+        };
+        connectTracked(settings, 'changed::theme-json', refreshColorControls, tracked);
+        connectTracked(settings, 'changed::theme-preset', refreshColorControls, tracked);
 
-        const dockLayoutValues = ['floating', 'attached'];
-        const dockLayoutModel = new Gtk.StringList();
-        ['Floating', 'Attached'].forEach(value => dockLayoutModel.append(value));
-        const dockLayoutRow = new Adw.ComboRow({title: 'Dock layout', model: dockLayoutModel});
-        dockLayoutRow.selected = Math.max(0, dockLayoutValues.indexOf(settings.get_string('dock-layout')));
-        dockLayoutRow.connect('notify::selected', () => {
-            const value = dockLayoutValues[dockLayoutRow.selected];
-            if (value) settings.set_string('dock-layout', value);
-        });
-        layoutGroup.add(dockLayoutRow);
-
-        const monitor = new Adw.SpinRow({title: 'Dock monitor', subtitle: '-1 selects the primary monitor',
-            adjustment: new Gtk.Adjustment({lower: -1, upper: 7, step_increment: 1, page_increment: 1})});
-        settings.bind('dock-monitor', monitor, 'value', 0);
-        layoutGroup.add(monitor);
-
-        const dockSize = new Adw.SpinRow({title: 'Dock size', subtitle: 'Button size in pixels',
-            adjustment: new Gtk.Adjustment({lower: 36, upper: 88, step_increment: 2, page_increment: 8})});
-        settings.bind('dock-icon-size', dockSize, 'value', 0);
-        layoutGroup.add(dockSize);
-
-        const autoHide = new Adw.SwitchRow({title: 'Autohide dock'});
-        settings.bind('dock-autohide', autoHide, 'active', 0);
-        layoutGroup.add(autoHide);
-
-        const intelligentHide = new Adw.SwitchRow({title: 'Intelligent hide', subtitle: 'Hide while a focused window overlaps the dock edge'});
-        settings.bind('dock-intelligent-hide', intelligentHide, 'active', 0);
-        layoutGroup.add(intelligentHide);
-
-        const magnify = new Adw.SwitchRow({title: 'Icon magnification', subtitle: 'Enlarge the hovered icon'});
-        settings.bind('dock-magnify', magnify, 'active', 0);
-        layoutGroup.add(magnify);
-
-        const shortcut = new Adw.EntryRow({title: 'Dock visibility shortcut'});
+        const dock = makePage(window, 'Dock', 'view-grid-symbolic', 'Configure the optional native Aura dock.');
+        const dockGroup = makeGroup(dock, 'Placement and behavior');
+        status.dock = addStatus(dockGroup);
+        addSettingCombo(dockGroup, {settings, history, key: 'dock-position', title: 'Position',
+            type: 'int', values: [0, 1, 2, 3], labels: ['Top', 'Bottom', 'Left', 'Right'], status: status.dock, tracked});
+        addSettingCombo(dockGroup, {settings, history, key: 'dock-layout', title: 'Layout',
+            values: ['floating', 'attached'], labels: ['Floating', 'Attached'], status: status.dock, tracked});
+        addSpin(dockGroup, {settings, history, key: 'dock-monitor', title: 'Monitor index', subtitle: '-1 selects the primary monitor', min: -1, max: 7, status: status.dock});
+        addSettingSlider(dockGroup, {settings, history, key: 'dock-icon-size', title: 'Icon size (pixels)', min: 36, max: 88, step: 2, status: status.dock, tracked, timers});
+        addSwitch(dockGroup, {settings, history, key: 'dock-autohide', title: 'Auto-hide', status: status.dock});
+        addSwitch(dockGroup, {settings, history, key: 'dock-intelligent-hide', title: 'Intelligent edge hide', subtitle: 'Hide when the focused window overlaps the dock edge.', status: status.dock});
+        addSwitch(dockGroup, {settings, history, key: 'dock-magnify', title: 'Icon magnification', subtitle: 'Enlarge the hovered icon.', status: status.dock});
+        const shortcut = new Adw.EntryRow({title: 'Visibility shortcut'});
         shortcut.set_text(settings.get_strv('toggle-dock')[0] ?? '');
         shortcut.connect('changed', row => {
-            const result = validateConfig({toggleDockShortcut: row.text});
-            if (result.valid) {
-                row.remove_css_class('error');
-                settings.set_strv('toggle-dock', [row.text]);
-            } else {
+            const value = row.text;
+            const validation = validateConfig({toggleDockShortcut: value});
+            if (!validation.valid) {
                 row.add_css_class('error');
+                setStatus(status.dock, 'Enter a valid GTK accelerator, for example <Super><Shift>d.', true);
+                return;
             }
+            row.remove_css_class('error');
+            runSafely(() => history.apply({'toggle-dock': [value]}), status.dock);
         });
-        layoutGroup.add(shortcut);
+        connectTracked(settings, 'changed::toggle-dock', () => shortcut.set_text(settings.get_strv('toggle-dock')[0] ?? ''), tracked);
+        dockGroup.add(shortcut);
+        addResetSuffix(shortcut, history, ['toggle-dock'], status.dock);
+        const dockStyle = makeGroup(dock, 'Dock surface');
+        makeThemeSlider(dockStyle, {title: 'Surface opacity', component: 'dock', token: 'opacity', min: 0.5, max: 1, step: 0.01, settings, history, status: status.dock, tracked, timers, window});
+        makeThemeSlider(dockStyle, {title: 'Corner radius', component: 'dock', token: 'cornerRadius', min: 0, max: 40, step: 1, settings, history, status: status.dock, tracked, timers, window});
+        makeThemeSlider(dockStyle, {title: 'Padding and spacing', component: 'dock', token: 'spacing', min: 0, max: 32, step: 1, settings, history, status: status.dock, tracked, timers, window});
+        makeThemeSlider(dockStyle, {title: 'Item gap', component: 'dock', token: 'gap', min: 0, max: 32, step: 1, settings, history, status: status.dock, tracked, timers, window});
 
-        const panelGroup = new Adw.PreferencesGroup({title: 'Aura Panel', description: 'The native GNOME top panel and system status menu remain in place.'});
-        const panelStyleValues = ['floating', 'attached'];
-        const panelStyleModel = new Gtk.StringList();
-        ['Floating', 'Attached'].forEach(value => panelStyleModel.append(value));
-        const panelStyleRow = new Adw.ComboRow({title: 'Panel style', model: panelStyleModel});
-        panelStyleRow.selected = Math.max(0, panelStyleValues.indexOf(settings.get_string('panel-style')));
-        panelStyleRow.connect('notify::selected', () => {
-            const value = panelStyleValues[panelStyleRow.selected];
-            if (value) settings.set_string('panel-style', value);
+        const panel = makePage(window, 'Panel', 'view-list-symbolic', 'Customize GNOME Shell’s native top panel without replacing its clock or system status controls.');
+        const panelGroup = makeGroup(panel, 'Panel layout');
+        status.panel = addStatus(panelGroup);
+        addSettingCombo(panelGroup, {settings, history, key: 'panel-style', title: 'Style',
+            values: ['floating', 'attached'], labels: ['Floating', 'Attached'], status: status.panel, tracked});
+        makeActionRow(panelGroup, 'Clock format', 'Uses GNOME’s system date and time format. Shell 51 has no supported extension API for overriding it.');
+        addSettingSlider(panelGroup, {settings, history, key: 'panel-height', title: 'Height (pixels)', min: 28, max: 64, status: status.panel, tracked, timers});
+        addSettingSlider(panelGroup, {settings, history, key: 'panel-margin', title: 'Floating margin (pixels)', min: 0, max: 48, status: status.panel, tracked, timers});
+        addSwitch(panelGroup, {settings, history, key: 'panel-show-workspaces', title: 'Workspace indicator', status: status.panel});
+        addSwitch(panelGroup, {settings, history, key: 'panel-show-app-menu', title: 'Applications menu', subtitle: 'Opens the GNOME Applications view.', status: status.panel});
+        const order = settings.get_strv('panel-component-order');
+        addSettingCombo(panelGroup, {settings, history, key: 'panel-component-order', title: 'Aura indicator order',
+            type: 'strv', values: [['workspaces', 'applications'], ['applications', 'workspaces']],
+            labels: ['Workspaces first', 'Applications first'], status: status.panel, tracked});
+        const panelStyle = makeGroup(panel, 'Panel surface');
+        makeThemeSlider(panelStyle, {title: 'Surface opacity', component: 'panel', token: 'opacity', min: 0.5, max: 1, step: 0.01, settings, history, status: status.panel, tracked, timers, window});
+        makeThemeSlider(panelStyle, {title: 'Corner radius', component: 'panel', token: 'cornerRadius', min: 0, max: 40, step: 1, settings, history, status: status.panel, tracked, timers, window});
+        makeThemeSlider(panelStyle, {title: 'Component spacing', component: 'panel', token: 'spacing', min: 0, max: 32, step: 1, settings, history, status: status.panel, tracked, timers, window});
+
+        const layouts = makePage(window, 'Layouts', 'view-grid-symbolic', 'Dock and Panel placement are configured on their own pages. Saved profiles capture the complete supported layout and appearance.');
+        const layoutInfo = makeGroup(layouts, 'Current arrangement');
+        const dockLayoutSummary = makeActionRow(layoutInfo, 'Dock', '');
+        const panelLayoutSummary = makeActionRow(layoutInfo, 'Panel', '');
+        const updateLayoutSummary = () => {
+            const positions = ['Top', 'Bottom', 'Left', 'Right'];
+            dockLayoutSummary.subtitle = `${positions[settings.get_int('dock-position')] ?? 'Bottom'} · ${settings.get_string('dock-layout')} · monitor ${settings.get_int('dock-monitor')}`;
+            panelLayoutSummary.subtitle = `Top · ${settings.get_string('panel-style')}`;
+        };
+        updateLayoutSummary();
+        connectTracked(settings, 'changed', updateLayoutSummary, tracked);
+        const presetsInfo = makeGroup(layouts, 'Layout presets');
+        makeActionRow(presetsInfo, 'Use Profiles to save and restore layouts', 'Aura does not ship fixed layout presets in this milestone.');
+
+        const widgets = makePage(window, 'Widgets', 'view-app-grid-symbolic', 'Widgets are not available in this milestone. No widget controls are shown.');
+        makeActionRow(makeGroup(widgets, 'Unavailable'), 'Aura Widgets', 'The widget module is not implemented in this milestone.');
+
+        const animations = makePage(window, 'Animations', 'preferences-desktop-effects-symbolic', 'Aura honors GNOME’s reduced-motion preference. A zero-duration override disables Aura transitions.');
+        const animationGroup = makeGroup(animations, 'Motion');
+        status.animations = addStatus(animationGroup);
+        const animationScale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 500, 10);
+        animationScale.set_draw_value(true);
+        animationScale.set_value_pos(Gtk.PositionType.RIGHT);
+        animationScale.set_width_request(220);
+        animationScale.set_value(settings.get_int('performance-animation-duration') < 0 ?
+            PROFILE_DURATIONS[settings.get_string('performance-profile')] : settings.get_int('performance-animation-duration'));
+        const animationRow = makeActionRow(animationGroup, 'Aura animation duration', 'Milliseconds; Reset returns to the selected performance profile.');
+        animationRow.add_suffix(animationScale);
+        let animationSource = 0;
+        let animationUpdating = false;
+        const animationReset = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER});
+        animationReset.add_css_class('flat');
+        animationReset.connect('clicked', () => {
+            if (animationSource) {
+                GLib.source_remove(animationSource);
+                timers.delete(animationSource);
+                animationSource = 0;
+            }
+            runSafely(() => history.reset(['performance-animation-duration']), status.animations,
+                'Animation duration now follows the performance profile.');
         });
-        panelGroup.add(panelStyleRow);
-
-        const panelHeight = new Adw.SpinRow({title: 'Panel height', subtitle: 'Pixels',
-            adjustment: new Gtk.Adjustment({lower: 28, upper: 64, step_increment: 1, page_increment: 4})});
-        settings.bind('panel-height', panelHeight, 'value', 0);
-        panelGroup.add(panelHeight);
-
-        const panelMargin = new Adw.SpinRow({title: 'Floating panel margin', subtitle: 'Pixels from the top and sides',
-            adjustment: new Gtk.Adjustment({lower: 0, upper: 48, step_increment: 1, page_increment: 4})});
-        settings.bind('panel-margin', panelMargin, 'value', 0);
-        panelGroup.add(panelMargin);
-
-        const workspaceIndicator = new Adw.SwitchRow({title: 'Workspace indicator'});
-        settings.bind('panel-show-workspaces', workspaceIndicator, 'active', 0);
-        panelGroup.add(workspaceIndicator);
-
-        const appMenu = new Adw.SwitchRow({title: 'Applications button', subtitle: 'Opens GNOME Overview'});
-        settings.bind('panel-show-app-menu', appMenu, 'active', 0);
-        panelGroup.add(appMenu);
-
-        const componentOrder = ['workspaces', 'applications'];
-        const orderModel = new Gtk.StringList();
-        ['Workspaces first', 'Applications first'].forEach(value => orderModel.append(value));
-        const orderRow = new Adw.ComboRow({title: 'Aura component order', model: orderModel});
-        const orderFromSettings = settings.get_strv('panel-component-order');
-        orderRow.selected = orderFromSettings[0] === 'applications' ? 1 : 0;
-        orderRow.connect('notify::selected', () => {
-            const first = componentOrder[orderRow.selected];
-            if (first) settings.set_strv('panel-component-order', [first, ...componentOrder.filter(item => item !== first)]);
+        animationRow.add_suffix(animationReset);
+        animationScale.connect('value-changed', () => {
+            if (animationUpdating)
+                return;
+            if (animationSource) {
+                GLib.source_remove(animationSource);
+                timers.delete(animationSource);
+            }
+            animationSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
+                timers.delete(animationSource);
+                animationSource = 0;
+                runSafely(() => history.apply({'performance-animation-duration': Math.round(animationScale.get_value())}), status.animations);
+                return GLib.SOURCE_REMOVE;
+            });
+            timers.add(animationSource);
         });
-        panelGroup.add(orderRow);
+        connectTracked(settings, 'changed::performance-animation-duration', () => {
+            const value = settings.get_int('performance-animation-duration');
+            animationUpdating = true;
+            animationScale.set_value(value < 0 ? PROFILE_DURATIONS[settings.get_string('performance-profile')] : value);
+            animationUpdating = false;
+        }, tracked);
+        connectTracked(settings, 'changed::performance-profile', () => {
+            if (settings.get_int('performance-animation-duration') < 0) {
+                animationUpdating = true;
+                animationScale.set_value(PROFILE_DURATIONS[settings.get_string('performance-profile')]);
+                animationUpdating = false;
+            }
+        }, tracked);
+        const desktopSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const motionStatus = makeActionRow(animationGroup, 'GNOME reduced motion', desktopSettings.get_boolean('enable-animations') ?
+            'GNOME animations are enabled.' : 'GNOME animations are disabled; Aura transitions are disabled too.');
+        connectTracked(desktopSettings, 'changed::enable-animations', () => {
+            motionStatus.subtitle = desktopSettings.get_boolean('enable-animations') ?
+                'GNOME animations are enabled.' : 'GNOME animations are disabled; Aura transitions are disabled too.';
+        }, tracked);
 
-        page.add(themeGroup);
-        page.add(jsonGroup);
-        page.add(layoutGroup);
-        page.add(panelGroup);
-        window.add(page);
+        const modules = makePage(window, 'Modules', 'applications-system-symbolic', 'Only modules implemented in this build are configurable.');
+        const enabledModules = makeGroup(modules, 'Available modules');
+        status.modules = addStatus(enabledModules);
+        addSwitch(enabledModules, {settings, history, key: 'dock-enabled', title: 'Aura Dock', subtitle: 'Favorites, running applications, and edge placement.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'panel-enabled', title: 'Aura Panel', subtitle: 'Styles the native top panel and optional Aura indicators.', status: status.modules});
+        addSwitch(enabledModules, {settings, history, key: 'adaptive-accent', title: 'Adaptive Colors', subtitle: 'Extract a local wallpaper accent only when the wallpaper changes.', status: status.modules});
+        const futureModules = makeGroup(modules, 'Not available yet');
+        for (const title of ['Dynamic Island', 'Control Center', 'Aura Command', 'Widgets', 'Smart Window Management']) {
+            const row = makeActionRow(futureModules, title, 'Not implemented in this milestone.');
+            row.sensitive = false;
+        }
+
+        const performance = makePage(window, 'Performance', 'preferences-system-performance-symbolic', 'Profiles set efficient defaults. The individual controls remain editable afterwards.');
+        const profileGroup = makeGroup(performance, 'Performance profile');
+        status.performance = addStatus(profileGroup);
+        const profilePicker = makeCombo(profileGroup, {title: 'Profile', values: PERFORMANCE_PROFILES,
+            labels: ['Lite', 'Balanced', 'Ultra'], selected: PERFORMANCE_PROFILES.indexOf(settings.get_string('performance-profile')),
+            status: status.performance, successMessage: 'Profile applied. Individual controls remain editable.', onChange: profile => {
+            if (animationSource) {
+                GLib.source_remove(animationSource);
+                timers.delete(animationSource);
+                animationSource = 0;
+            }
+            const changes = {'performance-profile': profile, 'performance-animation-duration': -1, 'performance-shadow-mode': 'profile'};
+            if (profile === 'lite') {
+                changes['adaptive-accent'] = false;
+                changes['dock-magnify'] = false;
+            }
+            history.apply(changes);
+        }});
+        connectTracked(settings, 'changed::performance-profile', () => {
+            const index = PERFORMANCE_PROFILES.indexOf(settings.get_string('performance-profile'));
+            if (index >= 0 && profilePicker.selected !== index)
+                profilePicker._auraSyncSelected(index);
+        }, tracked);
+        const shadowGroup = makeGroup(performance, 'Effects');
+        addSettingCombo(shadowGroup, {settings, history, key: 'performance-shadow-mode', title: 'Shadows',
+            values: ['profile', 'off', 'on'], labels: ['Profile default', 'Off', 'On'], status: status.performance, tracked});
+        makeActionRow(shadowGroup, 'Real-time blur', 'Unavailable in the current native Shell renderer; no blur control is exposed.');
+        makeActionRow(shadowGroup, 'Optional modules', 'Adaptive Colors is disabled when Lite is selected. Dock and Panel remain user-controlled core modules.');
+
+        const profilesPage = makePage(window, 'Profiles', 'document-properties-symbolic', 'Save and restore named snapshots of supported Aura appearance, dock, panel, module, and performance settings.');
+        const profileGroupUI = makeGroup(profilesPage, 'Desktop profiles');
+        status.profiles = addStatus(profileGroupUI);
+        const nameRow = new Adw.EntryRow({title: 'Profile name'});
+        profileGroupUI.add(nameRow);
+        const savedProfiles = settings.get_string('profiles-json');
+        const profileList = parseProfilesJson(savedProfiles).value?.profiles ?? [];
+        const profileNames = new Gtk.StringList();
+        profileList.forEach(profile => profileNames.append(profile.name));
+        const savedRow = new Adw.ComboRow({title: 'Saved profile', model: profileNames});
+        savedRow.sensitive = profileList.length > 0;
+        profileGroupUI.add(savedRow);
+        const profileActions = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 8,
+            margin_top: 8, margin_bottom: 8, margin_start: 12, margin_end: 12});
+        const saveProfileButton = new Gtk.Button({label: 'Save current'});
+        const restoreProfileButton = new Gtk.Button({label: 'Restore selected'});
+        const deleteProfileButton = new Gtk.Button({label: 'Delete selected'});
+        restoreProfileButton.sensitive = deleteProfileButton.sensitive = profileList.length > 0;
+        profileActions.append(saveProfileButton);
+        profileActions.append(restoreProfileButton);
+        profileActions.append(deleteProfileButton);
+        profileGroupUI.add(profileActions);
+        const refreshProfiles = () => {
+            const parsed = parseProfilesJson(settings.get_string('profiles-json'));
+            if (!parsed.valid) {
+                setStatus(status.profiles, parsed.errors.join('; '), true);
+                return;
+            }
+            const selectedName = parsed.value.profiles[savedRow.selected]?.name;
+            const model = new Gtk.StringList();
+            parsed.value.profiles.forEach(profile => model.append(profile.name));
+            savedRow.model = model;
+            const selectedIndex = parsed.value.profiles.findIndex(profile => profile.name === selectedName);
+            savedRow.selected = Math.max(0, selectedIndex);
+            savedRow.sensitive = parsed.value.profiles.length > 0;
+            restoreProfileButton.sensitive = deleteProfileButton.sensitive = parsed.value.profiles.length > 0;
+        };
+        connectTracked(settings, 'changed::profiles-json', refreshProfiles, tracked);
+        saveProfileButton.connect('clicked', () => runSafely(() => {
+            const values = readStudioValues(settings);
+            history.apply({'profiles-json': saveProfile(settings.get_string('profiles-json'), nameRow.text, values)});
+            refreshProfiles();
+        }, status.profiles, 'Desktop profile saved.'));
+        restoreProfileButton.connect('clicked', () => runSafely(() => {
+            const parsed = parseProfilesJson(settings.get_string('profiles-json'));
+            const profile = parsed.value?.profiles[savedRow.selected];
+            if (!profile) throw new Error('Select a saved profile first.');
+            history.apply(profile.values);
+        }, status.profiles, 'Profile restored.'));
+        deleteProfileButton.connect('clicked', () => runSafely(() => {
+            const parsed = parseProfilesJson(settings.get_string('profiles-json'));
+            const profile = parsed.value?.profiles[savedRow.selected];
+            if (!profile) throw new Error('Select a saved profile first.');
+            history.apply({'profiles-json': deleteProfile(settings.get_string('profiles-json'), profile.name)});
+        }, status.profiles, 'Profile deleted.'));
+
+        const accessibility = makePage(window, 'Accessibility', 'preferences-desktop-accessibility-symbolic', 'Aura follows GNOME motion preferences and validates readable theme contrast.');
+        const accessibilityGroup = makeGroup(accessibility, 'Accessible appearance');
+        makeActionRow(accessibilityGroup, 'Contrast', 'Theme import and color changes require at least 4.5:1 text contrast, including translucent surfaces.');
+        makeActionRow(accessibilityGroup, 'Reduced motion', 'Aura transitions follow GNOME Settings → Accessibility → Seeing → Reduce Animation.');
+        makeActionRow(accessibilityGroup, 'Keyboard access', 'Dock launch buttons, shortcuts, and panel indicators are keyboard accessible.');
+
+        const advanced = makePage(window, 'Advanced', 'preferences-other-symbolic', 'Configuration is stored in GSettings. Invalid theme and profile documents are rejected before changes are committed.');
+        const recoveryGroup = makeGroup(advanced, 'Configuration recovery');
+        status.advanced = addStatus(recoveryGroup);
+        makeActionRow(recoveryGroup, 'Failed changes', 'Validated updates are applied atomically. If a write fails, Aura restores the preceding settings snapshot.');
+        makeActionRow(recoveryGroup, 'History', 'Undo and redo are available in Overview for supported changes made during this Studio session.');
+        addIndividualReset(recoveryGroup, history, status.advanced);
+        addResetAll(recoveryGroup, history, window, status.advanced);
+
+        const about = makePage(window, 'About', 'help-about-symbolic', 'Aura Desktop · Elegance without limits.');
+        const aboutGroup = makeGroup(about, 'Aura Desktop');
+        makeActionRow(aboutGroup, 'Version', `0.1.0 · ${this.metadata.uuid}`);
+        makeActionRow(aboutGroup, 'Native integration', 'GNOME Shell extension with GTK4 and Libadwaita preferences. No daemon, telemetry, or third-party application theme injection.');
+        makeActionRow(aboutGroup, 'Support status', 'Target GNOME Shell 51.1 and GJS 1.90.2. Visual and runtime verification must be performed in the Fedora target session.');
+
+        // Keep refresh callbacks and short slider debounce sources scoped to this preferences window.
+        updateHistoryButtons();
     }
 }

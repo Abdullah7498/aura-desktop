@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ConfigurationHistory, STUDIO_SETTING_TYPES, parseProfilesJson, readStudioValues,
+    saveProfile, deleteProfile, validateStudioValues} from '../src/core/studio.js';
+import {applyPerformanceSettings} from '../src/core/performance.js';
+
+const DEFAULTS = {
+    'dock-position': 1, 'dock-layout': 'floating', 'dock-monitor': -1, 'dock-icon-size': 56,
+    'dock-autohide': true, 'dock-intelligent-hide': false, 'dock-magnify': false, 'dock-enabled': true,
+    'toggle-dock': ['<Super><Shift>d'], 'theme-preset': 'signature', 'theme-appearance': 'system',
+    'adaptive-accent': false, 'theme-json': '', 'panel-style': 'floating', 'panel-height': 36,
+    'panel-margin': 8, 'panel-show-workspaces': true, 'panel-show-app-menu': true, 'panel-enabled': true,
+    'panel-component-order': ['workspaces', 'applications'], 'performance-profile': 'balanced',
+    'performance-animation-duration': -1, 'performance-shadow-mode': 'profile', 'profiles-json': '',
+};
+
+class MockSettings {
+    constructor() {
+        this.values = structuredClone(DEFAULTS);
+        this.pending = null;
+        this.listeners = new Map();
+        this.nextId = 1;
+        this.failKey = null;
+        this.dropApplyKey = null;
+    }
+
+    connect(_signal, callback) {
+        const id = this.nextId++;
+        this.listeners.set(id, callback);
+        return id;
+    }
+    disconnect(id) { this.listeners.delete(id); }
+    delay() { this.pending = {}; }
+    apply() {
+        const changed = Object.keys(this.pending).filter(key => key !== this.dropApplyKey);
+        for (const key of changed)
+            this.values[key] = structuredClone(this.pending[key]);
+        this.pending = null;
+        for (const key of changed)
+            for (const callback of this.listeners.values()) callback(this, key);
+    }
+    revert() { this.pending = null; }
+    get_default_value(key) { return {deep_unpack: () => structuredClone(DEFAULTS[key])}; }
+    _get(key) { return (this.pending && Object.hasOwn(this.pending, key) ? this.pending : this.values)[key]; }
+    _set(key, value) {
+        if (key === this.failKey) return false;
+        if (this.pending) this.pending[key] = structuredClone(value);
+        else this.values[key] = structuredClone(value);
+        return true;
+    }
+    get_boolean(key) { return this._get(key); }
+    get_int(key) { return this._get(key); }
+    get_string(key) { return this._get(key); }
+    get_strv(key) { return structuredClone(this._get(key)); }
+    set_boolean(key, value) { return this._set(key, value); }
+    set_int(key, value) { return this._set(key, value); }
+    set_string(key, value) { return this._set(key, value); }
+    set_strv(key, value) { return this._set(key, value); }
+}
+
+test('Studio snapshots validate and write a multi-setting change atomically', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    history.apply({'dock-icon-size': 72, 'panel-height': 44});
+    assert.equal(settings.get_int('dock-icon-size'), 72);
+    assert.equal(settings.get_int('panel-height'), 44);
+    assert.equal(history.canUndo, true);
+    history.dispose();
+});
+
+test('Studio undo and redo restore full configuration snapshots', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    history.apply({'dock-position': 0});
+    history.apply({'dock-position': 3, 'dock-icon-size': 64});
+    assert.equal(history.undo(), true);
+    assert.equal(settings.get_int('dock-position'), 0);
+    assert.equal(settings.get_int('dock-icon-size'), 56);
+    assert.equal(history.redo(), true);
+    assert.equal(settings.get_int('dock-position'), 3);
+    assert.equal(settings.get_int('dock-icon-size'), 64);
+    history.dispose();
+});
+
+test('invalid and failed configuration changes keep the preceding values', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    assert.throws(() => history.apply({'dock-icon-size': 500}), /dockIconSize/);
+    assert.equal(settings.get_int('dock-icon-size'), 56);
+    settings.failKey = 'panel-height';
+    assert.throws(() => history.apply({'dock-icon-size': 70, 'panel-height': 48}), /Could not save panel-height/);
+    assert.equal(settings.get_int('dock-icon-size'), 56);
+    assert.equal(settings.get_int('panel-height'), 36);
+    history.dispose();
+});
+
+test('restores already-applied keys when a setting backend drops part of a write', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    settings.dropApplyKey = 'panel-height';
+    assert.throws(() => history.apply({'dock-icon-size': 72, 'panel-height': 48}), /did not retain/);
+    assert.equal(settings.get_int('dock-icon-size'), 56);
+    assert.equal(settings.get_int('panel-height'), 36);
+    history.dispose();
+});
+
+test('valid external changes enter history and invalid changes restore the last valid snapshot', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    const notify = (key, value) => {
+        settings.values[key] = value;
+        for (const callback of settings.listeners.values()) callback(settings, key);
+    };
+    notify('dock-icon-size', 72);
+    assert.equal(history.canUndo, true);
+    history.undo();
+    assert.equal(settings.get_int('dock-icon-size'), 56);
+    notify('dock-icon-size', 72);
+    assert.equal(settings.get_int('dock-icon-size'), 72);
+    notify('dock-icon-size', 500);
+    assert.equal(settings.get_int('dock-icon-size'), 72);
+    history.dispose();
+});
+
+test('individual and full resets use the schema defaults', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    history.apply({'dock-position': 3, 'dock-icon-size': 80});
+    history.reset(['dock-icon-size']);
+    assert.equal(settings.get_int('dock-icon-size'), 56);
+    assert.equal(settings.get_int('dock-position'), 3);
+    history.resetAll();
+    assert.deepEqual(readStudioValues(settings), DEFAULTS);
+    assert.equal(Object.keys(STUDIO_SETTING_TYPES).length, Object.keys(DEFAULTS).length);
+    history.dispose();
+});
+
+test('profiles validate, save, replace and delete supported snapshots', () => {
+    const settings = new MockSettings();
+    const snapshot = readStudioValues(settings);
+    const saved = saveProfile('', 'Work', snapshot);
+    assert.equal(parseProfilesJson(saved).valid, true);
+    const replaced = saveProfile(saved, 'work', {...snapshot, 'dock-position': 2});
+    assert.equal(parseProfilesJson(replaced).value.profiles.length, 1);
+    assert.equal(parseProfilesJson(replaced).value.profiles[0].values['dock-position'], 2);
+    assert.equal(parseProfilesJson(deleteProfile(replaced, 'work')).value.profiles.length, 0);
+    assert.equal(parseProfilesJson('{"version":1,"profiles":[{"name":"x","values":{"eval":"bad"}}]}').valid, false);
+});
+
+test('performance profile values remain individually overridable and honor reduced motion', async () => {
+    const {resolveTheme} = await import('../src/core/theme-config.js');
+    const {THEME_PRESETS} = await import('../src/core/theme-presets.js');
+    const base = resolveTheme(THEME_PRESETS.signature);
+    const lite = applyPerformanceSettings(base, {'performance-profile': 'lite', performanceProfile: 'lite',
+        performanceAnimationDuration: -1, performanceShadowMode: 'profile'});
+    assert.equal(lite.components.dock.animationDuration, 70);
+    assert.equal(lite.components.dock.shadow, 'none');
+    const override = applyPerformanceSettings({...base, reducedMotion: true}, {performanceProfile: 'ultra',
+        performanceAnimationDuration: 300, performanceShadowMode: 'on'});
+    assert.equal(override.components.panel.animationDuration, 0);
+    assert.equal(override.components.dock.shadow, 'subtle');
+    assert.equal(validateStudioValues({'performance-profile': 'unknown'}).valid, false);
+});

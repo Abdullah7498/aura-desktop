@@ -6,13 +6,18 @@ export const DEFAULTS = Object.freeze({
     dockAutohide: true,
     dockIntelligentHide: false,
     dockMagnify: false,
+    dockEnabled: true,
     toggleDockShortcut: '<Super><Shift>d',
     panelStyle: 'floating',
     panelHeight: 36,
     panelMargin: 8,
     panelShowWorkspaces: true,
     panelShowAppMenu: true,
+    panelEnabled: true,
     panelComponentOrder: ['workspaces', 'applications'],
+    performanceProfile: 'balanced',
+    performanceAnimationDuration: -1,
+    performanceShadowMode: 'profile',
 });
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -32,6 +37,8 @@ export function validateConfig(input) {
         errors.push('dockAutohide must be a boolean');
     if (typeof value.dockIntelligentHide !== 'boolean' || typeof value.dockMagnify !== 'boolean')
         errors.push('dockIntelligentHide and dockMagnify must be booleans');
+    if (typeof value.dockEnabled !== 'boolean' || typeof value.panelEnabled !== 'boolean')
+        errors.push('dockEnabled and panelEnabled must be booleans');
     if (!['floating', 'attached'].includes(value.panelStyle))
         errors.push('panelStyle must be floating or attached');
     if (!Number.isInteger(value.panelHeight) || value.panelHeight < 28 || value.panelHeight > 64)
@@ -40,6 +47,13 @@ export function validateConfig(input) {
         errors.push('panelMargin must be an integer from 0 to 48');
     if (typeof value.panelShowWorkspaces !== 'boolean' || typeof value.panelShowAppMenu !== 'boolean')
         errors.push('panel component visibility values must be booleans');
+    if (!['lite', 'balanced', 'ultra'].includes(value.performanceProfile))
+        errors.push('performanceProfile must be lite, balanced, or ultra');
+    if (!Number.isInteger(value.performanceAnimationDuration) ||
+        value.performanceAnimationDuration < -1 || value.performanceAnimationDuration > 500)
+        errors.push('performanceAnimationDuration must be -1 (profile default) or an integer from 0 to 500');
+    if (!['profile', 'off', 'on'].includes(value.performanceShadowMode))
+        errors.push('performanceShadowMode must be profile, off, or on');
     if (!Array.isArray(value.panelComponentOrder) || value.panelComponentOrder.length !== 2 ||
         new Set(value.panelComponentOrder).size !== 2 ||
         value.panelComponentOrder.some(item => !['workspaces', 'applications'].includes(item)))

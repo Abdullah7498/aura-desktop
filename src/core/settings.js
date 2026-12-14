@@ -11,13 +11,18 @@ export function readSettings(settings) {
         dockAutohide: settings.get_boolean('dock-autohide'),
         dockIntelligentHide: settings.get_boolean('dock-intelligent-hide'),
         dockMagnify: settings.get_boolean('dock-magnify'),
+        dockEnabled: settings.get_boolean('dock-enabled'),
         toggleDockShortcut: settings.get_strv('toggle-dock')[0] ?? '',
         panelStyle: settings.get_string('panel-style'),
         panelHeight: settings.get_int('panel-height'),
         panelMargin: settings.get_int('panel-margin'),
         panelShowWorkspaces: settings.get_boolean('panel-show-workspaces'),
         panelShowAppMenu: settings.get_boolean('panel-show-app-menu'),
+        panelEnabled: settings.get_boolean('panel-enabled'),
         panelComponentOrder: settings.get_strv('panel-component-order'),
+        performanceProfile: settings.get_string('performance-profile'),
+        performanceAnimationDuration: settings.get_int('performance-animation-duration'),
+        performanceShadowMode: settings.get_string('performance-shadow-mode'),
     };
 }
 
