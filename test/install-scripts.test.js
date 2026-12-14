@@ -58,5 +58,12 @@ test('user installation, replacement backup, uninstall, and rollback are reversi
         await assert.rejects(access(target));
         run('scripts/rollback.sh', [previousBackup]);
         assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'previous version');
+        await rm(join(data, 'mv-count'), {force: true});
+        await writeFile(join(fakeBin, 'mv'), `#!/bin/sh\ncount_file="$XDG_DATA_HOME/mv-count"\ncount=$(cat "$count_file" 2>/dev/null || echo 0)\ncount=$((count + 1))\nprintf '%s' "$count" > "$count_file"\nif [ "$count" = "$AURA_TEST_FAIL_MV_AT" ]; then exit 91; fi\nexec "$AURA_TEST_REAL_MV" "$@"\n`, {mode: 0o755});
+        const failedRollback = spawnSync('bash', ['scripts/rollback.sh', uninstalledBackup], {env: {...env,
+            AURA_TEST_REAL_MV: realMv, AURA_TEST_FAIL_MV_AT: '2'}, encoding: 'utf8'});
+        assert.notEqual(failedRollback.status, 0);
+        assert.equal(await readFile(join(target, 'extension.js'), 'utf8'), 'previous version',
+            'failed rollback restores the installation it displaced');
         assert.equal(await readFile(join(uninstalledBackup, 'extension.js'), 'utf8'), 'new version');
     });

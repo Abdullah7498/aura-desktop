@@ -24,6 +24,8 @@ No Fedora 45 GNOME Shell 51.1 Wayland session, GJS runtime, or `rpmbuild` is ava
 
 ## Local acceptance and recovery
 
+Rollback stages and schema-validates a backup before moving an active installation. If replacement fails, the prior installation is restored. The failure path is covered by the Cloud installer test.
+
 From this checkout on Fedora 45, run `npm run check`, `npm run package`, and `scripts/install.sh dist/aura-desktop@auradesktop.local`; then run `gnome-extensions enable aura-desktop@auradesktop.local` and `gnome-extensions prefs aura-desktop@auradesktop.local`. To recover, run `gnome-extensions disable aura-desktop@auradesktop.local`, `scripts/uninstall.sh`, then `scripts/rollback.sh ~/.local/share/gnome-shell/aura-desktop-backups/<backup-directory>` if restoring a saved copy. The exact backup directory is printed by the scripts. Build the optional RPM on Fedora with `scripts/package-rpm.sh` after installing `rpm-build`; the repository still needs a redistribution license before public packaging.
 
 Recommended next step: execute the full Fedora checklist, collect benchmark JSON for baseline/Lite/module cycles, resolve any actual GJS or visual defects, and revisit alpha status after target evidence is recorded. No public release or main merge has been made.

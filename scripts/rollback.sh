@@ -10,16 +10,25 @@ base="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
 target="$base/$uuid"
 backup_root="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/aura-desktop-backups"
 mkdir -p "$base" "$backup_root"
+stage=$(mktemp -d "$base/.aura-rollback.XXXXXX")
+current=''
+cleanup() {
+  rm -rf -- "$stage"
+  if [[ -n "$current" && -e "$current" && ! -e "$target" ]]; then
+    mv -- "$current" "$target" || echo "Automatic recovery failed; restore manually from: $current" >&2
+  fi
+}
+trap cleanup EXIT
+cp -a "$backup/." "$stage/"
+command -v glib-compile-schemas >/dev/null || { echo 'glib-compile-schemas is required to validate the backup.' >&2; exit 2; }
+glib-compile-schemas --strict "$stage/schemas"
 if [[ -e "$target" ]]; then
   current="$backup_root/$(date -u +%Y%m%dT%H%M%SZ)-before-rollback"
   [[ ! -e "$current" ]] || { echo "Backup path already exists: $current" >&2; exit 1; }
   mv -- "$target" "$current"
   echo "Current installation saved to: $current"
 fi
-cp -a "$backup" "$target"
-if command -v glib-compile-schemas >/dev/null; then
-  glib-compile-schemas --strict "$target/schemas"
-else
-  echo 'glib-compile-schemas unavailable; schema compilation must be done on Fedora before enabling.' >&2
-fi
+mv -- "$stage" "$target"
+current=''
+trap - EXIT
 echo "Restored backup to: $target"

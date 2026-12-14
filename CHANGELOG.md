@@ -6,6 +6,7 @@
 - Validated module-owned live settings without rebuilding unrelated Shell modules.
 - Restored the previous GNOME notification banner setting on Focus module teardown.
 - Added local ES module import resolution to the repository check.
+- Staged and validated rollback backups before replacing an installation; added recovery for failed replacement.
 
 ## 0.1.0-alpha — 2026-12-14
 
