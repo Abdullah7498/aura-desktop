@@ -1,5 +1,9 @@
 export const WIDGET_IDS = Object.freeze(['clock', 'calendar', 'battery', 'cpu', 'memory', 'media', 'notes', 'focus']);
 export const DEFAULT_WIDGETS = Object.freeze(['clock', 'calendar', 'battery', 'media', 'notes', 'focus']);
+/** Clock has minute precision; Focus needs a more frequent countdown refresh. */
+export function widgetTickInterval(ids) {
+    return ids.includes('focus') ? 15 : ids.includes('clock') ? 30 : 60;
+}
 const clone = value => JSON.parse(JSON.stringify(value));
 
 export const DEFAULT_WIDGET_LAYOUT = Object.freeze({

@@ -46,3 +46,25 @@ python3 scripts/benchmark.py animation --apply --count 14 --settle 1 --seconds 1
 ```
 
 This captures Shell CPU over an interval that begins immediately after each preset change. The short transition may occupy only part of the interval. It does not measure frame time, GPU load, or perceived smoothness. Visually compare repeated preset changes at the same display resolution and refresh rate, then repeat with GNOME reduced motion enabled. Do not report the CPU proxy as an animation frame-rate result.
+
+## Performance profiles
+
+Compare the three profiles in one session. The script restores the prior profile after capture and records relevant overrides with each profile. Profile changes can restart Aura modules, so let the Shell settle before each capture.
+
+```sh
+python3 scripts/benchmark.py profiles --apply --settle 30 --seconds 5 --repeats 12 --output "$HOME/aura-benchmarks/profiles-forward.json"
+python3 scripts/benchmark.py profiles --apply --order ultra,balanced,lite --settle 30 --seconds 5 --repeats 12 --output "$HOME/aura-benchmarks/profiles-reverse.json"
+```
+
+## Interaction captures
+
+Run each command from a terminal in the same session. The script prompts you to set up idle, active, and recovered phases. For Studio, the samples cover GNOME Shell only; the separate preferences process is **not** included in these numbers.
+
+```sh
+python3 scripts/benchmark.py scenario studio --output "$HOME/aura-benchmarks/studio.json"
+python3 scripts/benchmark.py scenario dock --output "$HOME/aura-benchmarks/dock-interaction.json"
+python3 scripts/benchmark.py scenario island --output "$HOME/aura-benchmarks/island-interaction.json"
+python3 scripts/benchmark.py scenario command --output "$HOME/aura-benchmarks/command-interaction.json"
+```
+
+See [BENCHMARKING.md](BENCHMARKING.md) for measurement conditions, repeatability, and interpretation.

@@ -27,7 +27,7 @@ export class AuraControlCenter {
 
         this._statusLabel = new St.Label({text: '', style_class: 'dim-label', x_expand: true});
         this._services = new ControlCenterServices(lifecycle, settings,
-            key => this._refresh(key), message => this._showStatus(message));
+            key => this._refresh(key), message => this._showStatus(message), config.controlCenterControls);
         this._buildMenu();
         lifecycle.add(() => this._theme.reset(this._panelButton.menu.actor));
     }
