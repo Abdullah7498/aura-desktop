@@ -498,10 +498,10 @@ export default class AuraPreferences extends ExtensionPreferences {
                 updateTheme(history, settings, theme => { theme.tokens[token] = THEME_PRESETS[preset].tokens[token]; });
             }});
         }
-        const componentColors = makeGroup(colors, 'Component overrides', 'Dock and Panel colors can be customized independently. Contrast is checked for both light and dark appearances.');
+        const componentColors = makeGroup(colors, 'Component overrides', 'Dock, Panel, and Island colors can be customized independently. Contrast is checked for both light and dark appearances.');
         const componentColorControls = {};
-        for (const component of ['dock', 'panel']) {
-            const group = makeGroup(colors, `${component === 'dock' ? 'Dock' : 'Panel'} colors`);
+        for (const component of ['dock', 'panel', 'island']) {
+            const group = makeGroup(colors, `${component === 'dock' ? 'Dock' : component === 'panel' ? 'Panel' : 'Island'} colors`);
             for (const [label, token] of [['Accent', 'accentColor'], ['Background', 'backgroundColor'], ['Foreground', 'foregroundColor']]) {
                 const document = themeDocument(settings);
                 const base = document.tokens;
@@ -530,7 +530,7 @@ export default class AuraPreferences extends ExtensionPreferences {
             const current = themeDocument(settings);
             for (const token of ['accentLight', 'accentDark'])
                 accentControls[token].refresh(current.tokens[token]);
-            for (const component of ['dock', 'panel']) {
+            for (const component of ['dock', 'panel', 'island']) {
                 for (const token of ['accentColor', 'backgroundColor', 'foregroundColor']) {
                     const fallback = token === 'accentColor' ? current.tokens.accentLight :
                         token === 'backgroundColor' ? current.tokens.backgroundLight : current.tokens.foregroundLight;
@@ -594,7 +594,52 @@ export default class AuraPreferences extends ExtensionPreferences {
         makeThemeSlider(panelStyle, {title: 'Corner radius', component: 'panel', token: 'cornerRadius', min: 0, max: 40, step: 1, settings, history, status: status.panel, tracked, timers, window});
         makeThemeSlider(panelStyle, {title: 'Component spacing', component: 'panel', token: 'spacing', min: 0, max: 32, step: 1, settings, history, status: status.panel, tracked, timers, window});
 
-        const layouts = makePage(window, 'Layouts', 'view-grid-symbolic', 'Dock and Panel placement are configured on their own pages. Saved profiles capture the complete supported layout and appearance.');
+        const island = makePage(window, 'Island', 'view-more-symbolic', 'Configure Aura Island. Notifications are represented generically and hidden while the screen is locked.');
+        const islandGroup = makeGroup(island, 'Position and interaction');
+        status.island = addStatus(islandGroup);
+        addSwitch(islandGroup, {settings, history, key: 'island-enabled', title: 'Enable Aura Island', status: status.island});
+        addSettingCombo(islandGroup, {settings, history, key: 'island-position', title: 'Position', type: 'int', values: [0, 1, 2, 3], labels: ['Top center', 'Top left', 'Top right', 'Bottom center'], status: status.island, tracked});
+        addSettingCombo(islandGroup, {settings, history, key: 'island-shape', title: 'Shape', values: ['capsule', 'rounded'], labels: ['Capsule', 'Rounded'], status: status.island, tracked});
+        for (const [key, title, min, max, step] of [
+            ['island-width', 'Width (pixels)', 260, 620, 10], ['island-height', 'Compact height (pixels)', 40, 120, 2],
+            ['island-corner-radius', 'Corner radius (pixels)', 0, 48, 1], ['island-opacity', 'Opacity (%)', 50, 100, 1],
+            ['island-animation-duration', 'Animation duration (ms)', 0, 500, 10],
+            ['island-display-duration', 'Temporary activity duration (ms)', 1000, 10000, 250],
+        ]) addSettingSlider(islandGroup, {settings, history, key, title, min, max, step, status: status.island, tracked, timers});
+        const islandProviders = makeGroup(island, 'Activity providers');
+        for (const [key, title, subtitle] of [
+            ['island-mpris-enabled', 'Music and media controls', 'MPRIS players on the session bus.'],
+            ['island-volume-enabled', 'Volume changes', 'Uses GNOME Shell’s shared audio mixer.'],
+            ['island-brightness-enabled', 'Brightness changes', 'Uses GNOME Shell’s brightness manager.'],
+            ['island-battery-enabled', 'Battery and charging', 'Uses UPower when available.'],
+            ['island-bluetooth-enabled', 'Bluetooth events', 'Generic connection status without device names.'],
+            ['island-timer-enabled', 'Timers', 'Start a five minute timer from the expanded surface.'],
+            ['island-notifications-enabled', 'Notifications', 'Generic activity only; lock screen privacy is preserved.'],
+            ['island-recording-enabled', 'Screen recording', 'Uses GNOME Shell’s recorder state when available.'],
+        ]) addSwitch(islandProviders, {settings, history, key, title, subtitle, status: status.island});
+        const islandPriorities = makeGroup(island, 'Activity priorities');
+        for (const [key, title] of [
+            ['island-priority-mpris', 'Music and media'], ['island-priority-volume', 'Volume'],
+            ['island-priority-brightness', 'Brightness'], ['island-priority-battery', 'Battery'],
+            ['island-priority-bluetooth', 'Bluetooth'], ['island-priority-timer', 'Timer'],
+            ['island-priority-notifications', 'Notifications'], ['island-priority-recording', 'Recording'],
+        ]) addSpin(islandPriorities, {settings, history, key, title, min: 0, max: 100, status: status.island});
+        const islandShortcut = new Adw.EntryRow({title: 'Expand or collapse shortcut'});
+        islandShortcut.set_text(settings.get_strv('toggle-island')[0] ?? '');
+        islandShortcut.connect('changed', row => {
+            const value = row.text;
+            if (!validateConfig({toggleIslandShortcut: value}).valid) {
+                row.add_css_class('error'); setStatus(status.island, 'Enter a valid GTK accelerator.', true); return;
+            }
+            row.remove_css_class('error'); runSafely(() => history.apply({'toggle-island': [value]}), status.island);
+        });
+        connectTracked(settings, 'changed::toggle-island', () => islandShortcut.set_text(settings.get_strv('toggle-island')[0] ?? ''), tracked);
+        islandGroup.add(islandShortcut);
+        addResetSuffix(islandShortcut, history, ['toggle-island'], status.island);
+        const islandAvailability = makeGroup(island, 'Availability');
+        makeActionRow(islandAvailability, 'Downloads', 'No common Shell or D-Bus progress source is available.');
+
+        const layouts = makePage(window, 'Layouts', 'view-grid-symbolic', 'Dock, Panel, and Island placement are configured on their own pages. Saved profiles capture the complete supported layout and appearance.');
         const layoutInfo = makeGroup(layouts, 'Current arrangement');
         const dockLayoutSummary = makeActionRow(layoutInfo, 'Dock', '');
         const panelLayoutSummary = makeActionRow(layoutInfo, 'Panel', '');

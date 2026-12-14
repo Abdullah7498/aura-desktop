@@ -19,6 +19,18 @@ test('accepts all supported dock and panel layout options', () => {
     assert.equal(result.valid, true, result.errors.join('; '));
 });
 
+test('validates Aura Island appearance, provider, timing, shortcut, and priority settings', () => {
+    assert.equal(validateConfig({islandPosition: 'bottom-center', islandShape: 'rounded', islandWidth: 620,
+        islandHeight: 120, islandOpacity: 50, islandDisplayDuration: 10000,
+        islandBluetoothEnabled: false, islandPriorityMpris: 0,
+        toggleIslandShortcut: '<Ctrl><Alt>i'}).valid, true);
+    const invalid = validateConfig({islandPosition: 'center', islandWidth: 200, islandShape: 'oval',
+        islandOpacity: 101, islandAnimationDuration: 800, islandPriorityTimer: -1,
+        toggleIslandShortcut: 'invalid shortcut'});
+    assert.equal(invalid.valid, false);
+    assert.equal(invalid.errors.length, 7);
+});
+
 test('rejects invalid monitor, dimension, and component ordering values', () => {
     const result = validateConfig({dockMonitor: 8, dockLayout: 'glassy', panelHeight: 100,
         panelMargin: -1, panelComponentOrder: ['workspaces', 'workspaces']});

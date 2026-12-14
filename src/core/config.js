@@ -18,6 +18,32 @@ export const DEFAULTS = Object.freeze({
     performanceProfile: 'balanced',
     performanceAnimationDuration: -1,
     performanceShadowMode: 'profile',
+    islandEnabled: true,
+    islandPosition: 'top-center',
+    islandWidth: 360,
+    islandHeight: 48,
+    islandShape: 'capsule',
+    islandCornerRadius: 24,
+    islandOpacity: 94,
+    islandAnimationDuration: 160,
+    islandDisplayDuration: 3200,
+    islandMprisEnabled: true,
+    islandVolumeEnabled: true,
+    islandBrightnessEnabled: true,
+    islandBatteryEnabled: true,
+    islandBluetoothEnabled: true,
+    islandTimerEnabled: true,
+    islandNotificationsEnabled: true,
+    islandRecordingEnabled: true,
+    toggleIslandShortcut: '<Super><Shift>i',
+    islandPriorityMpris: 90,
+    islandPriorityVolume: 60,
+    islandPriorityBrightness: 55,
+    islandPriorityBattery: 65,
+    islandPriorityBluetooth: 50,
+    islandPriorityTimer: 80,
+    islandPriorityNotifications: 70,
+    islandPriorityRecording: 85,
 });
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -54,6 +80,36 @@ export function validateConfig(input) {
         errors.push('performanceAnimationDuration must be -1 (profile default) or an integer from 0 to 500');
     if (!['profile', 'off', 'on'].includes(value.performanceShadowMode))
         errors.push('performanceShadowMode must be profile, off, or on');
+    if (typeof value.islandEnabled !== 'boolean')
+        errors.push('islandEnabled must be a boolean');
+    if (!['top-center', 'top-left', 'top-right', 'bottom-center'].includes(value.islandPosition))
+        errors.push('islandPosition is not supported');
+    if (!Number.isInteger(value.islandWidth) || value.islandWidth < 260 || value.islandWidth > 620)
+        errors.push('islandWidth must be an integer from 260 to 620');
+    if (!Number.isInteger(value.islandHeight) || value.islandHeight < 40 || value.islandHeight > 120)
+        errors.push('islandHeight must be an integer from 40 to 120');
+    if (!['capsule', 'rounded'].includes(value.islandShape))
+        errors.push('islandShape must be capsule or rounded');
+    if (!Number.isInteger(value.islandCornerRadius) || value.islandCornerRadius < 0 || value.islandCornerRadius > 48)
+        errors.push('islandCornerRadius must be an integer from 0 to 48');
+    if (!Number.isInteger(value.islandOpacity) || value.islandOpacity < 50 || value.islandOpacity > 100)
+        errors.push('islandOpacity must be an integer from 50 to 100');
+    if (!Number.isInteger(value.islandAnimationDuration) || value.islandAnimationDuration < 0 || value.islandAnimationDuration > 500)
+        errors.push('islandAnimationDuration must be an integer from 0 to 500');
+    if (!Number.isInteger(value.islandDisplayDuration) || value.islandDisplayDuration < 1000 || value.islandDisplayDuration > 10000)
+        errors.push('islandDisplayDuration must be an integer from 1000 to 10000');
+    for (const key of ['islandMprisEnabled', 'islandVolumeEnabled', 'islandBrightnessEnabled', 'islandBatteryEnabled',
+        'islandBluetoothEnabled', 'islandTimerEnabled', 'islandNotificationsEnabled', 'islandRecordingEnabled']) {
+        if (typeof value[key] !== 'boolean') errors.push(`${key} must be a boolean`);
+    }
+    for (const key of ['islandPriorityMpris', 'islandPriorityVolume', 'islandPriorityBrightness', 'islandPriorityBattery',
+        'islandPriorityBluetooth', 'islandPriorityTimer', 'islandPriorityNotifications', 'islandPriorityRecording']) {
+        if (!Number.isInteger(value[key]) || value[key] < 0 || value[key] > 100)
+            errors.push(`${key} must be an integer from 0 to 100`);
+    }
+    if (typeof value.toggleIslandShortcut !== 'string' ||
+        !/^(<[^<>]+>)*[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value.toggleIslandShortcut))
+        errors.push('toggleIslandShortcut must be a valid accelerator string');
     if (!Array.isArray(value.panelComponentOrder) || value.panelComponentOrder.length !== 2 ||
         new Set(value.panelComponentOrder).size !== 2 ||
         value.panelComponentOrder.some(item => !['workspaces', 'applications'].includes(item)))

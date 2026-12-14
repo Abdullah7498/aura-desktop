@@ -12,6 +12,18 @@ export const STUDIO_SETTING_TYPES = Object.freeze({
     'panel-component-order': 'strv', 'performance-profile': 'string',
     'performance-animation-duration': 'int', 'performance-shadow-mode': 'string',
     'profiles-json': 'string',
+    'island-enabled': 'boolean', 'island-position': 'int', 'island-width': 'int', 'island-height': 'int',
+    'island-shape': 'string', 'island-corner-radius': 'int', 'island-opacity': 'int',
+    'island-animation-duration': 'int', 'island-display-duration': 'int',
+    'island-mpris-enabled': 'boolean', 'island-volume-enabled': 'boolean',
+    'island-brightness-enabled': 'boolean', 'island-battery-enabled': 'boolean',
+    'island-bluetooth-enabled': 'boolean', 'island-timer-enabled': 'boolean',
+    'island-notifications-enabled': 'boolean', 'island-recording-enabled': 'boolean',
+    'toggle-island': 'strv',
+    'island-priority-mpris': 'int', 'island-priority-volume': 'int',
+    'island-priority-brightness': 'int', 'island-priority-battery': 'int',
+    'island-priority-bluetooth': 'int', 'island-priority-timer': 'int',
+    'island-priority-notifications': 'int', 'island-priority-recording': 'int',
 });
 
 export const PROFILE_SETTING_KEYS = Object.freeze(
@@ -57,6 +69,20 @@ function configFields(values) {
         'performance-profile': ['performanceProfile'],
         'performance-animation-duration': ['performanceAnimationDuration'],
         'performance-shadow-mode': ['performanceShadowMode'],
+        'island-enabled': ['islandEnabled'],
+        'island-position': ['islandPosition', value => ['top-center', 'top-left', 'top-right', 'bottom-center'][value]],
+        'island-width': ['islandWidth'], 'island-height': ['islandHeight'], 'island-shape': ['islandShape'],
+        'island-corner-radius': ['islandCornerRadius'], 'island-opacity': ['islandOpacity'],
+        'island-animation-duration': ['islandAnimationDuration'], 'island-display-duration': ['islandDisplayDuration'],
+        'island-mpris-enabled': ['islandMprisEnabled'], 'island-volume-enabled': ['islandVolumeEnabled'],
+        'island-brightness-enabled': ['islandBrightnessEnabled'], 'island-battery-enabled': ['islandBatteryEnabled'],
+        'island-bluetooth-enabled': ['islandBluetoothEnabled'], 'island-timer-enabled': ['islandTimerEnabled'],
+        'island-notifications-enabled': ['islandNotificationsEnabled'], 'island-recording-enabled': ['islandRecordingEnabled'],
+        'toggle-island': ['toggleIslandShortcut', value => value[0] ?? ''],
+        'island-priority-mpris': ['islandPriorityMpris'], 'island-priority-volume': ['islandPriorityVolume'],
+        'island-priority-brightness': ['islandPriorityBrightness'], 'island-priority-battery': ['islandPriorityBattery'],
+        'island-priority-bluetooth': ['islandPriorityBluetooth'], 'island-priority-timer': ['islandPriorityTimer'],
+        'island-priority-notifications': ['islandPriorityNotifications'], 'island-priority-recording': ['islandPriorityRecording'],
     };
     for (const [key, [name, transform]] of Object.entries(mappings)) {
         if (Object.hasOwn(values, key))

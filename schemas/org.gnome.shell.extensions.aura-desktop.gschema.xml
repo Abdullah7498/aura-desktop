@@ -25,5 +25,31 @@
     <key name="performance-animation-duration" type="i"><default>-1</default><range min="-1" max="500"/><summary>Animation duration override, or -1 for profile default</summary></key>
     <key name="performance-shadow-mode" type="s"><default>'profile'</default><choices><choice value='profile'/><choice value='off'/><choice value='on'/></choices><summary>Shadow override or profile default</summary></key>
     <key name="profiles-json" type="s"><default>''</default><summary>Validated named Aura desktop profiles</summary></key>
+    <key name="island-enabled" type="b"><default>true</default><summary>Enable Aura Island</summary></key>
+    <key name="island-position" type="i"><default>0</default><range min="0" max="3"/><summary>Aura Island screen position</summary></key>
+    <key name="island-width" type="i"><default>360</default><range min="260" max="620"/><summary>Aura Island width</summary></key>
+    <key name="island-height" type="i"><default>48</default><range min="40" max="120"/><summary>Aura Island height</summary></key>
+    <key name="island-shape" type="s"><default>'capsule'</default><choices><choice value='capsule'/><choice value='rounded'/></choices><summary>Aura Island shape</summary></key>
+    <key name="island-corner-radius" type="i"><default>24</default><range min="0" max="48"/><summary>Aura Island corner radius</summary></key>
+    <key name="island-opacity" type="i"><default>94</default><range min="50" max="100"/><summary>Aura Island opacity percentage</summary></key>
+    <key name="island-animation-duration" type="i"><default>160</default><range min="0" max="500"/><summary>Aura Island animation duration</summary></key>
+    <key name="island-display-duration" type="i"><default>3200</default><range min="1000" max="10000"/><summary>Temporary activity display duration</summary></key>
+    <key name="island-mpris-enabled" type="b"><default>true</default><summary>Enable MPRIS media activity</summary></key>
+    <key name="island-volume-enabled" type="b"><default>true</default><summary>Enable volume activity</summary></key>
+    <key name="island-brightness-enabled" type="b"><default>true</default><summary>Enable brightness activity</summary></key>
+    <key name="island-battery-enabled" type="b"><default>true</default><summary>Enable battery activity</summary></key>
+    <key name="island-bluetooth-enabled" type="b"><default>true</default><summary>Enable Bluetooth activity</summary></key>
+    <key name="island-timer-enabled" type="b"><default>true</default><summary>Enable timer activity</summary></key>
+    <key name="island-notifications-enabled" type="b"><default>true</default><summary>Enable generic notification activity</summary></key>
+    <key name="island-recording-enabled" type="b"><default>true</default><summary>Enable screen recording status</summary></key>
+    <key name="toggle-island" type="as"><default>['&lt;Super&gt;&lt;Shift&gt;i']</default><summary>Toggle Aura Island expansion</summary></key>
+    <key name="island-priority-mpris" type="i"><default>90</default><range min="0" max="100"/><summary>MPRIS activity priority</summary></key>
+    <key name="island-priority-volume" type="i"><default>60</default><range min="0" max="100"/><summary>Volume activity priority</summary></key>
+    <key name="island-priority-brightness" type="i"><default>55</default><range min="0" max="100"/><summary>Brightness activity priority</summary></key>
+    <key name="island-priority-battery" type="i"><default>65</default><range min="0" max="100"/><summary>Battery activity priority</summary></key>
+    <key name="island-priority-bluetooth" type="i"><default>50</default><range min="0" max="100"/><summary>Bluetooth activity priority</summary></key>
+    <key name="island-priority-timer" type="i"><default>80</default><range min="0" max="100"/><summary>Timer activity priority</summary></key>
+    <key name="island-priority-notifications" type="i"><default>70</default><range min="0" max="100"/><summary>Notification activity priority</summary></key>
+    <key name="island-priority-recording" type="i"><default>85</default><range min="0" max="100"/><summary>Recording activity priority</summary></key>
   </schema>
 </schemalist>

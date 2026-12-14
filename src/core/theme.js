@@ -93,6 +93,26 @@ export class ThemeEngine {
         ].join(';'));
     }
 
+    styleIsland(actor, config = {}) {
+        const token = createDesignTokens(this._theme, 'island');
+        const component = this._theme.components.island;
+        const surface = colorToRgba(component.surfaceColor, (config.islandOpacity ?? 100) / 100);
+        const radius = config.islandShape === 'capsule'
+            ? `${Math.round(config.islandHeight / 2)}px` : `${config.islandCornerRadius}px`;
+        this.apply(actor, [
+            `background-color: ${surface}`,
+            `color: ${token.foreground}`,
+            `border: ${token.border}`,
+            `border-radius: ${radius}`,
+            `box-shadow: ${token.shadow}`,
+            `padding: ${token.spacing}`,
+            `spacing: ${token.gap}`,
+            `font-family: "${token.fontFamily}"`,
+            `font-size: ${token.fontSize}`,
+            `font-weight: ${token.fontWeight}`,
+        ].join(';'));
+    }
+
     iconSize(component = 'dock') {
         return this._theme.components[component].iconSize;
     }

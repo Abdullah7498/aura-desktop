@@ -6,6 +6,7 @@ import {ModuleManager} from './module-manager.js';
 import {reportAuraError} from './errors.js';
 import {FloatingDock} from '../modules/dock.js';
 import {AuraPanel} from '../modules/panel.js';
+import {AuraIsland} from '../modules/island.js';
 import {AdaptiveAccent} from './adaptive-accent.js';
 import * as Shell51 from '../compat/shell51.js';
 import GLib from 'gi://GLib';
@@ -57,6 +58,8 @@ export class AuraRuntime {
             modules.register('panel', scope => new AuraPanel(scope, layout, theme));
         if (layout.dockEnabled)
             modules.register('dock', scope => new FloatingDock(scope, theme, layout, settings));
+        if (layout.islandEnabled)
+            modules.register('island', scope => new AuraIsland(scope, theme, layout, settings));
         if (document.adaptiveAccent) {
             modules.register('adaptive-colors', scope => {
                 this._adaptiveProvider = new AdaptiveAccent(scope, this._interfaceSettings, accent => {

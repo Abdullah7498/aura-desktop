@@ -7,6 +7,7 @@ import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import St from 'gi://St';
+import * as ShellVolume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 /**
  * GNOME Shell 51 integration seam. Keep Shell UI imports and version-sensitive
@@ -151,4 +152,29 @@ export function systemColorScheme(settings) {
 
 export function reducedMotion(settings) {
     return !settings.get_boolean('enable-animations');
+}
+
+/** Reuse GNOME Shell's singleton mixer rather than creating another audio client. */
+export function volumeMixerControl() {
+    return ShellVolume.getMixerControl();
+}
+
+export function brightnessManager() {
+    return Main.brightnessManager;
+}
+
+export function screenRecordingUI() {
+    return Main.screenshotUI;
+}
+
+export function messageTray() {
+    return Main.messageTray;
+}
+
+export function isScreenLocked() {
+    return Main.screenShield?.locked ?? false;
+}
+
+export function screenShield() {
+    return Main.screenShield;
 }

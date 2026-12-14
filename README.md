@@ -14,13 +14,16 @@ Lite mode targets under 30 MB of additional idle RAM and near-zero additional id
 - Original geometric SVG identity and utility icons; no proprietary Apple artwork or branding.
 - A native dock showing favorite and running apps, with four-edge placement, floating or attached layout, monitor selection, launch/focus and context actions, running indicators, magnification, autohide, and optional focused-window edge avoidance.
 - A configurable appearance for GNOME's existing top panel, plus optional workspace and Applications indicators. Existing clock, quick settings, and system status items stay native.
+- Aura Island: an event-driven activity surface with MPRIS controls, volume/brightness feedback, battery/charging, Bluetooth events, timers, generic notifications, and recording status. Its position, shape, dimensions, opacity, timing, provider switches, and priorities are configurable in Studio.
 - Aura Studio, a native GTK4/Libadwaita preferences window with appearance, theme/color previews and editing, Dock, Panel, Layouts, Widgets availability, Animations, Modules, Performance, Profiles, Accessibility, Advanced, and About pages.
 - Live validated configuration with undo/redo, atomic rollback, individual and full reset, saved desktop profiles, component color/spacing/opacity/radius controls, and Lite/Balanced/Ultra effect presets.
 - Pure configuration validation and lifecycle unit tests.
 - Per-user install, reversible uninstall, rollback, and local visual testing instructions.
 - GNOME Shell 51 compatibility adapters, per-module fault isolation, and centralized cleanup for signals, timers, actors, and keybindings.
 
-Dynamic Island, Control Center, Aura Command, widgets, smart window management, Focus Mode, visual layout editing, and context-aware automation are later milestones, not implemented features. Wallpaper accent extraction is implemented as an opt-in adaptive color feature. Real-time blur is not available in the native Shell renderer and has no control in Aura Studio. Ultra uses supported shadow and animation settings without blur.
+Control Center, Aura Command, widgets, smart window management, Focus Mode, visual layout editing, and context-aware automation are later milestones, not implemented features. Wallpaper accent extraction is implemented as an opt-in adaptive color feature. Real-time blur is not available in the native Shell renderer and has no control in Aura Studio. Ultra uses supported shadow and animation settings without blur.
+
+Aura Island uses MPRIS, UPower, BlueZ, and GNOME Shell's existing audio, brightness, recording, and notification objects where available. Notification content and app identity are never read; generic notification activity is suppressed while the screen is locked. Downloads have no common progress API and are not shown. Device-specific availability depends on the active session services.
 
 Dock and panel controls are in Preferences. The dock is shown on one selected monitor (or the primary monitor), and falls back to the primary if a selected monitor is unavailable. The native GNOME panel remains at the top; GNOME Shell 51 does not expose a supported extension API for relocating it or changing the clock's date/time format. Panel component ordering applies to Aura's own indicators only. Intelligent hide uses focused-window geometry near the selected dock edge, so it is a simple overlap rule rather than a full window-management policy.
 

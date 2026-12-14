@@ -12,6 +12,15 @@ const DEFAULTS = {
     'panel-margin': 8, 'panel-show-workspaces': true, 'panel-show-app-menu': true, 'panel-enabled': true,
     'panel-component-order': ['workspaces', 'applications'], 'performance-profile': 'balanced',
     'performance-animation-duration': -1, 'performance-shadow-mode': 'profile', 'profiles-json': '',
+    'island-enabled': true, 'island-position': 0, 'island-width': 360, 'island-height': 48,
+    'island-shape': 'capsule', 'island-corner-radius': 24, 'island-opacity': 94,
+    'island-animation-duration': 160, 'island-display-duration': 3200,
+    'island-mpris-enabled': true, 'island-volume-enabled': true, 'island-brightness-enabled': true,
+    'island-battery-enabled': true, 'island-bluetooth-enabled': true, 'island-timer-enabled': true,
+    'island-notifications-enabled': true, 'island-recording-enabled': true,
+    'toggle-island': ['<Super><Shift>i'], 'island-priority-mpris': 90, 'island-priority-volume': 60,
+    'island-priority-brightness': 55, 'island-priority-battery': 65, 'island-priority-bluetooth': 50,
+    'island-priority-timer': 80, 'island-priority-notifications': 70, 'island-priority-recording': 85,
 };
 
 class MockSettings {
@@ -65,6 +74,25 @@ test('Studio snapshots validate and write a multi-setting change atomically', ()
     assert.equal(settings.get_int('dock-icon-size'), 72);
     assert.equal(settings.get_int('panel-height'), 44);
     assert.equal(history.canUndo, true);
+    history.dispose();
+});
+
+test('Studio validates, profiles, undoes, and resets Aura Island settings', () => {
+    const settings = new MockSettings();
+    const history = new ConfigurationHistory(settings);
+    history.apply({'island-position': 3, 'island-width': 480, 'island-bluetooth-enabled': false,
+        'island-priority-mpris': 100});
+    assert.equal(settings.get_int('island-position'), 3);
+    assert.equal(settings.get_boolean('island-bluetooth-enabled'), false);
+    assert.equal(history.undo(), true);
+    assert.equal(settings.get_int('island-width'), 360);
+    const document = saveProfile('', 'Island setup', readStudioValues(settings));
+    const parsed = parseProfilesJson(document);
+    assert.equal(parsed.valid, true, parsed.errors.join('; '));
+    assert.equal(parsed.value.profiles[0].values['island-priority-mpris'], 90);
+    history.reset(['island-enabled', 'island-width']);
+    assert.equal(settings.get_boolean('island-enabled'), true);
+    assert.equal(settings.get_int('island-width'), 360);
     history.dispose();
 });
 
