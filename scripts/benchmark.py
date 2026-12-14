@@ -161,6 +161,15 @@ def main():
     p.add_argument('--apply', action='store_true'); p.add_argument('--count', type=int, default=8)
     p.add_argument('--settle', type=float, default=1); p.add_argument('--seconds', type=float, default=1)
     p.add_argument('--output', required=True)
+    p = sub.add_parser('profiles', help='Compare Lite, Balanced and Ultra in one session')
+    p.add_argument('--apply', action='store_true'); p.add_argument('--settle', type=float, default=20)
+    p.add_argument('--seconds', type=float, default=5); p.add_argument('--repeats', type=int, default=8)
+    p.add_argument('--order', default='lite,balanced,ultra', help='Comma-separated order of all three profiles')
+    p.add_argument('--output', required=True)
+    p = sub.add_parser('scenario', help='Manually capture idle, active and recovered phases')
+    p.add_argument('kind', choices=['studio', 'dock', 'island', 'command'])
+    p.add_argument('--seconds', type=float, default=5); p.add_argument('--repeats', type=int, default=6)
+    p.add_argument('--output', required=True)
     args = parser.parse_args()
     if args.action == 'sample':
         if args.seconds < 1 or not 1 <= args.repeats <= 100: parser.error('seconds >= 1 and repeats 1..100 are required')
@@ -225,6 +234,50 @@ def main():
         save_record(args.output, {**environment(), 'label': 'theme-transition-cpu-proxy', 'samples': sequence,
             'summary': {'median_transition_window_cpu_percent_one_core': median(sequence, 'shell_cpu_percent_one_core')},
             'measurement_limit': 'This measures Shell CPU during transition windows, not rendered frame rate, frame pacing, GPU load, or perceived smoothness.'})
+    elif args.action == 'profiles':
+        require_apply(args)
+        if args.settle < 1 or args.seconds < 1 or not 1 <= args.repeats <= 100:
+            parser.error('settle/seconds >= 1 and repeats 1..100 are required')
+        order = args.order.split(',')
+        if sorted(order) != ['balanced', 'lite', 'ultra']:
+            parser.error('order must contain lite, balanced and ultra exactly once')
+        if extension_state() != 'ENABLED': raise RuntimeError('Enable Aura before comparing profiles')
+        key = 'performance-profile'; original = gsettings_get(key); rows = {}; settings_by_profile = {}
+        try:
+            for profile in order:
+                gsettings_set(key, "'" + profile + "'")
+                time.sleep(args.settle)
+                settings_by_profile[profile] = {name: gsettings_get(name) for name in (
+                    'performance-profile', 'performance-animation-duration', 'performance-shadow-mode',
+                    'adaptive-accent', 'dock-magnify', 'widgets-enabled', 'island-enabled')}
+                rows[profile] = sample(args.seconds, args.repeats)
+        finally:
+            gsettings_set(key, original)
+        save_record(args.output, {**environment(), 'label': 'performance-profiles',
+            'order': order, 'original_value': original, 'effective_settings': settings_by_profile, 'samples': rows,
+            'summary': {profile: {metric: median(samples, metric) for metric in
+                ('rss_mib', 'pss_mib', 'private_mib', 'shell_cpu_percent_one_core')}
+                for profile, samples in rows.items()},
+            'measurement_limit': 'Profiles change effects and may retain user overrides; inspect settings and repeat in reverse order.'})
+    elif args.action == 'scenario':
+        if args.seconds < 1 or not 1 <= args.repeats <= 100:
+            parser.error('seconds >= 1 and repeats 1..100 are required')
+        if extension_state() != 'ENABLED': raise RuntimeError('Enable Aura before capturing interaction scenarios')
+        prompts = {
+            'studio': ['Close Aura Studio and settle', 'Open Aura Studio and settle', 'Close Aura Studio and settle again'],
+            'dock': ['Leave Dock idle and settle', 'Interact with Dock during capture', 'Stop interaction and settle'],
+            'island': ['Leave Island idle and settle', 'Interact with Island during capture', 'Stop interaction and settle'],
+            'command': ['Leave Command idle and settle', 'Use Command during capture', 'Close Command and settle'],
+        }
+        rows = {}
+        for phase, prompt in zip(['idle', 'active', 'recovered'], prompts[args.kind]):
+            input(f'{prompt}; press Enter to begin {phase} capture... ')
+            rows[phase] = sample(args.seconds, args.repeats)
+        save_record(args.output, {**environment(), 'label': f'{args.kind}-manual-scenario',
+            'samples': rows, 'summary': {phase: {metric: median(samples, metric) for metric in
+                ('rss_mib', 'pss_mib', 'private_mib', 'shell_cpu_percent_one_core')}
+                for phase, samples in rows.items()},
+            'measurement_limit': 'Human-triggered phases include input timing and workload variability; they are not frame-time measurements.'})
 
 if __name__ == '__main__':
     try: main()

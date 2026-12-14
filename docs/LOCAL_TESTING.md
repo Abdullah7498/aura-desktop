@@ -96,3 +96,7 @@ Use [VISUAL_ACCEPTANCE.md](VISUAL_ACCEPTANCE.md) for the focused visual review, 
    ```
 
 Record actual GNOME/GJS versions, session type, display configuration, and observed issues. Do not infer performance, compatibility, or visual results from an unrun checklist.
+
+## Performance acceptance
+
+After functional acceptance, follow [PERFORMANCE.md](PERFORMANCE.md) and [BENCHMARKING.md](BENCHMARKING.md) in the same Fedora session. Capture paired disabled/Lite runs, all three performance profiles, individual modules, ten enable/disable cycles, and Studio/Dock/Island/Command idle/active/recovered phases. Check that Dock app/favorite updates, Island timer and lock behavior, clock accuracy, and Control Center controls still work. Keep raw JSON and record visual animation behavior separately; the Cloud checks do not supply target performance numbers.

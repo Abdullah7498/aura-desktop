@@ -3,7 +3,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import {Lifecycle} from '../core/lifecycle.js';
-import {DEFAULT_WIDGET_LAYOUT, validateWidgetLayout} from '../core/widgets-model.js';
+import {DEFAULT_WIDGET_LAYOUT, validateWidgetLayout, widgetTickInterval} from '../core/widgets-model.js';
 import * as Shell51 from '../compat/shell51.js';
 
 const TITLES = Object.freeze({clock: 'Clock', calendar: 'Calendar', battery: 'Battery', cpu: 'CPU',
@@ -184,6 +184,7 @@ export class AuraWidgets {
 
     _renderClock(item) {
         const now = new Date();
+        this._lastClockMinute = `${now.getHours()}:${now.getMinutes()}`;
         this._label(item, 'clock-time', now.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}), 'aura-widget-clock-time');
         this._label(item, 'clock-date', now.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric'}), 'aura-widget-clock-date');
     }
@@ -368,15 +369,19 @@ export class AuraWidgets {
             });
         }
         if (this._config.widgetIds.some(id => ['clock', 'calendar', 'focus'].includes(id)) && !this._clockSource) {
-            this._clockSource = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
+            const interval = widgetTickInterval(this._config.widgetIds);
+            this._clockSource = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, interval, () => {
                 if (!this._visible()) { this._clockSource = 0; return GLib.SOURCE_REMOVE; }
-                this._refresh('clock'); this._refresh('focus');
-                const stamp = new Date().toDateString();
+                const now = new Date();
+                if (this._lastClockMinute !== `${now.getHours()}:${now.getMinutes()}`)
+                    this._refresh('clock');
+                this._refresh('focus');
+                const stamp = now.toDateString();
                 if (stamp !== this._lastDateStamp) {
                     this._lastDateStamp = stamp;
-                    if (this._calendarDate.getMonth() === new Date().getMonth() &&
-                        this._calendarDate.getFullYear() === new Date().getFullYear()) {
-                        this._calendarDate = new Date(); this._renderWidget('calendar');
+                    if (this._calendarDate.getMonth() === now.getMonth() &&
+                        this._calendarDate.getFullYear() === now.getFullYear()) {
+                        this._calendarDate = now; this._renderWidget('calendar');
                     }
                 }
                 return GLib.SOURCE_CONTINUE;

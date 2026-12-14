@@ -1,6 +1,8 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import GLib from 'gi://GLib';
 import {Lifecycle} from '../core/lifecycle.js';
+import {dockSnapshot} from '../core/dock-model.js';
 import * as Shell51 from '../compat/shell51.js';
 
 const isVertical = position => position === 'left' || position === 'right';
@@ -30,16 +32,15 @@ export class FloatingDock {
         Shell51.addChrome(lifecycle, this._tooltip, {affectsStruts: false});
         lifecycle.add(() => this._hideTooltip());
         lifecycle.add(() => this._itemsLifecycle?.dispose());
+        lifecycle.add(() => { if (this._renderSource) GLib.source_remove(this._renderSource); });
         this._position();
         lifecycle.connect(this._actor, 'notify::width', () => this._position());
         lifecycle.connect(this._actor, 'notify::height', () => this._position());
         Shell51.connectFocusChanges(lifecycle, () => {
-            this._render();
             this._updateIntelligentVisibility();
-            this._position();
         });
-        Shell51.connectAppStateChanges(lifecycle, () => this._render());
-        Shell51.connectFavoriteChanges(lifecycle, () => this._render());
+        Shell51.connectAppStateChanges(lifecycle, () => this._scheduleRender());
+        Shell51.connectFavoriteChanges(lifecycle, () => this._scheduleRender());
         Shell51.connectMonitorChanges(lifecycle, () => {
             this._position();
             this._positionReveal();
@@ -71,17 +72,24 @@ export class FloatingDock {
     }
 
     _render() {
+        const favorites = global.settings.get_strv('favorite-apps');
+        const {ordered, running, layoutSignature} = dockSnapshot(favorites,
+            this._apps.get_running().map(app => app.get_id()));
+        if (layoutSignature === this._layoutSignature) {
+            for (const id of ordered) this._updateRunning(id, running.has(id));
+            return;
+        }
+        this._layoutSignature = layoutSignature;
+        this._buttons = new Map();
         this._hideTooltip();
         this._itemsLifecycle?.dispose();
         this._itemsLifecycle = new Lifecycle();
         this._actor.destroy_all_children();
-        const favorites = global.settings.get_strv('favorite-apps');
-        const running = this._apps.get_running().map(app => app.get_id()).filter(Boolean);
-        for (const id of [...new Set([...favorites, ...running])]) {
+        for (const id of ordered) {
             const app = this._apps.lookup_app(id);
             if (!app)
                 continue;
-            const isRunning = running.includes(id);
+            const isRunning = running.has(id);
             const button = new St.Button({reactive: true, can_focus: true, track_hover: true,
                 accessible_name: `${app.get_name()}${isRunning ? ', running' : ''}`,
                 style_class: 'aura-dock-button'});
@@ -91,10 +99,9 @@ export class FloatingDock {
             const indicator = new St.Widget({style_class: `aura-dock-indicator${isRunning ? ' running' : ''}`,
                 width: isRunning ? 5 : 0, height: 5, visible: isRunning,
                 accessible_name: isRunning ? 'Running application' : ''});
-            if (isRunning) {
-                this._itemsLifecycle.add(() => this._theme.reset(indicator));
+            this._itemsLifecycle.add(() => this._theme.reset(indicator));
+            if (isRunning)
                 this._theme.styleRunningIndicator(indicator);
-            }
             content.add_child(icon);
             content.add_child(indicator);
             button.set_child(content);
@@ -127,7 +134,34 @@ export class FloatingDock {
                 return Clutter.EVENT_STOP;
             });
             this._actor.add_child(button);
+            this._buttons.set(id, {button, indicator, name: app.get_name(), isRunning});
         }
+    }
+
+    _updateRunning(id, isRunning) {
+        const item = this._buttons?.get(id);
+        if (!item || item.isRunning === isRunning) return;
+        item.isRunning = isRunning;
+        item.button.accessible_name = `${item.name}${isRunning ? ', running' : ''}`;
+        item.indicator.visible = isRunning;
+        item.indicator.width = isRunning ? 5 : 0;
+        item.indicator.accessible_name = isRunning ? 'Running application' : '';
+        if (isRunning) {
+            item.indicator.add_style_class_name('running');
+            this._theme.styleRunningIndicator(item.indicator);
+        } else {
+            item.indicator.remove_style_class_name('running');
+            this._theme.reset(item.indicator);
+        }
+    }
+
+    _scheduleRender() {
+        if (this._renderSource) return;
+        this._renderSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._renderSource = 0;
+            this._render();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _showTooltipLater(button, label) {

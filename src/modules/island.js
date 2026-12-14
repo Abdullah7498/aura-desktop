@@ -97,7 +97,16 @@ export class AuraIsland {
 
     _upsert(item) {
         this._clearExpiration(item.id);
+        const previous = item.id === 'timer' ? this._model.get('timer') : null;
         this._model.upsert(item);
+        if (Shell51.isScreenLocked()) return;
+        if (previous && item.id === 'timer' && previous.detail !== item.detail) {
+            if (this._model.activities[0]?.id === 'timer')
+                this._title.text = `Timer  ·  ${item.detail}`;
+            const label = this._activityLabels?.get('timer');
+            if (label) label.text = `Timer — ${item.detail}`;
+            return;
+        }
         this._render();
     }
 
@@ -110,12 +119,14 @@ export class AuraIsland {
     _remove(id) {
         this._clearExpiration(id);
         this._model.remove(id);
+        if (Shell51.isScreenLocked()) return;
         this._render();
     }
 
     _render() {
         this._renderLifecycle.dispose();
         this._renderLifecycle = new Lifecycle();
+        this._activityLabels = new Map();
         const activities = this._model.activities;
         const item = activities[0];
         this._header.destroy_all_children();
@@ -141,6 +152,7 @@ export class AuraIsland {
                 const label = new St.Label({text: `${activity.title}${activity.detail ? ` — ${activity.detail}` : ''}`, x_expand: true});
                 label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
                 label.clutter_text.single_line_mode = true;
+                this._activityLabels.set(activity.id, label);
                 row.add_child(label);
                 this._content.add_child(row);
             }

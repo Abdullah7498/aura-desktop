@@ -35,7 +35,7 @@ function setProperty(bus, name, path, iface, property, variant, cancellable, onE
 
 /** Bridges the Control Center to GNOME Shell and existing desktop D-Bus services. */
 export class ControlCenterServices {
-    constructor(lifecycle, settings, onChange, setStatus) {
+    constructor(lifecycle, settings, onChange, setStatus, enabledControls) {
         this._settings = settings;
         this._onChange = onChange;
         this._setStatus = setStatus;
@@ -51,15 +51,16 @@ export class ControlCenterServices {
         ]) lifecycle.connect(object, signal, () => this._onChange(control));
         lifecycle.connect(settings, 'changed::control-center-focus-mode', () => this._onChange('focus'));
 
-        this._watchNetwork(lifecycle);
-        this._watchBluetooth(lifecycle);
-        this._watchBattery(lifecycle);
-        this._watchPowerProfile(lifecycle);
-        this._watchAirplane(lifecycle);
-        this._watchBrightness(lifecycle);
-        this._watchVolume(lifecycle);
-        this._watchRecorder(lifecycle);
-        this._watchMedia(lifecycle);
+        const enabled = new Set(enabledControls);
+        if (enabled.has('network')) this._watchNetwork(lifecycle);
+        if (enabled.has('bluetooth')) this._watchBluetooth(lifecycle);
+        if (enabled.has('battery')) this._watchBattery(lifecycle);
+        if (enabled.has('power-profile')) this._watchPowerProfile(lifecycle);
+        if (enabled.has('airplane')) this._watchAirplane(lifecycle);
+        if (enabled.has('brightness')) this._watchBrightness(lifecycle);
+        if (enabled.has('volume')) this._watchVolume(lifecycle);
+        if (enabled.has('recording')) this._watchRecorder(lifecycle);
+        if (enabled.has('media')) this._watchMedia(lifecycle);
         lifecycle.add(() => {
             this._disposed = true;
             this._cancellable.cancel();
