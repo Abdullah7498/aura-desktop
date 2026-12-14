@@ -1,0 +1,105 @@
+/* Aura-owned Shell actors only. Palette, surface and typography colors come from ThemeEngine. */
+.aura-dock-button {
+    padding: 4px;
+    border: 1px solid transparent;
+}
+.aura-dock-button:hover,
+.aura-dock-button:focus {
+    border-color: rgba(150, 140, 180, 0.72);
+}
+.aura-dock-button:active {
+    background-color: rgba(130, 120, 155, 0.20);
+}
+.aura-dock-indicator {
+    min-width: 5px;
+    min-height: 5px;
+}
+.aura-dock-tooltip {
+    padding: 6px 10px;
+}
+.aura-workspace-indicator {
+    font-weight: 600;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+.aura-signature-panel .clock {
+    font-weight: 600;
+}
+.aura-island-action {
+    padding: 6px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+}
+.aura-island-action:hover,
+.aura-island-action:focus {
+    background-color: rgba(130, 120, 155, 0.20);
+    border-color: rgba(150, 140, 180, 0.72);
+}
+.aura-island-activity {
+    padding: 6px 8px;
+    spacing: 8px;
+}
+.aura-island-symbol {
+    margin-right: 8px;
+}
+.aura-control-row {
+    spacing: 6px;
+    padding: 5px 8px;
+}
+.aura-control-row .button:focus {
+    border: 2px solid rgba(150, 140, 180, 0.86);
+}
+.aura-command-header {
+    spacing: 12px;
+    padding: 12px;
+}
+.aura-command-results {
+    padding: 4px 8px 8px 8px;
+}
+.aura-command-category {
+    padding: 10px 10px 4px 10px;
+    font-size: 10px;
+    font-weight: 700;
+}
+.aura-command-result {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+}
+.aura-command-result.selected,
+.aura-command-result:hover,
+.aura-command-result:focus {
+    background-color: rgba(130, 120, 155, 0.20);
+    border-color: rgba(150, 140, 180, 0.72);
+}
+.aura-command-result-content {
+    spacing: 12px;
+}
+.aura-command-empty {
+    padding: 20px;
+}
+.aura-widget-header {
+    spacing: 8px;
+}
+.aura-widget-title {
+    font-weight: 600;
+}
+.aura-widget-move:focus,
+.aura-widget-resize:focus,
+.aura-canvas-card .button:focus {
+    border: 2px solid rgba(150, 140, 180, 0.86);
+}
+.aura-widget-value {
+    font-size: 18px;
+    font-weight: 600;
+}
+.aura-canvas-title {
+    font-size: 16px;
+    font-weight: 700;
+}
+.aura-canvas-cards {
+    spacing: 10px;
+}
+.aura-canvas-card {
+    padding: 8px;
+}

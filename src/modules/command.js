@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
+import Pango from 'gi://Pango';
 import {Lifecycle} from '../core/lifecycle.js';
 import {evaluateExpression, validateCommandDocument} from '../core/command-model.js';
 import {applyStudioValues, parseProfilesJson} from '../core/studio.js';
@@ -337,8 +338,16 @@ export class AuraCommand {
             const contents = new St.BoxLayout({x_expand: true, style_class: 'aura-command-result-content'});
             contents.add_child(new St.Icon({icon_name: result.icon, icon_size: 18}));
             const text = new St.BoxLayout({vertical: true, x_expand: true});
-            text.add_child(new St.Label({text: result.title, x_expand: true}));
-            if (result.subtitle) text.add_child(new St.Label({text: result.subtitle, style_class: 'dim-label', x_expand: true}));
+            const title = new St.Label({text: result.title, x_expand: true});
+            title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            title.clutter_text.single_line_mode = true;
+            text.add_child(title);
+            if (result.subtitle) {
+                const subtitle = new St.Label({text: result.subtitle, style_class: 'dim-label', x_expand: true});
+                subtitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                subtitle.clutter_text.single_line_mode = true;
+                text.add_child(subtitle);
+            }
             contents.add_child(text); row.set_child(contents);
             this._resultLifecycle.connect(row, 'clicked', () => result.activate());
             this._resultsBox.add_child(row);

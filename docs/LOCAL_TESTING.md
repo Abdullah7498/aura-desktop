@@ -59,6 +59,8 @@ gnome-extensions disable aura-desktop@auradesktop.local
 
 ## Visual and interaction checklist
 
+Use [VISUAL_ACCEPTANCE.md](VISUAL_ACCEPTANCE.md) for the focused visual review, including Shell stylesheet loading, Dock tooltips on every edge, selected/focus states, long-text truncation, Studio window sizing, and reduced-motion behavior.
+
 1. Confirm the Shell enables the extension without JavaScript errors and the original top panel remains interactive.
 2. Open Aura Studio. Visit each page in the navigation list. Try all seven theme preview rows; switch System, Light, and Dark appearance; close and reopen Studio to confirm settings persist.
 3. Export the active theme JSON, import it unchanged, then alter a component color, radius, opacity, spacing, font size, and icon size within supported bounds. Confirm invalid contrast and unsupported keys are rejected and the previous configuration remains active.

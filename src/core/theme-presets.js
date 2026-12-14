@@ -26,7 +26,7 @@ function preset(id, light, dark, overrides = {}) {
             animationDuration: 160,
         },
         components: {
-            dock: {}, panel: {cornerRadius: 0, borderWidth: 0},
+            dock: {}, panel: {cornerRadius: 14, borderWidth: 1, spacing: 10},
             popover: {}, island: {}, controlCenter: {}, widget: {},
         },
     };

@@ -343,19 +343,26 @@ function addSettingSlider(group, {settings, history, key, title, min, max, step 
 }
 
 function makePresetPreview(preset) {
-    const area = new Gtk.DrawingArea({content_width: 116, content_height: 28, hexpand: false});
+    const area = new Gtk.DrawingArea({content_width: 138, content_height: 30, hexpand: false});
     const tokens = preset.tokens;
     const colors = [tokens.accentLight, tokens.backgroundLight, tokens.foregroundLight,
         tokens.accentDark, tokens.backgroundDark, tokens.foregroundDark];
     area.set_draw_func((_area, cr, width, height) => {
-        const gap = 4;
+        const gap = 5;
         const chipWidth = (width - gap * (colors.length - 1)) / colors.length;
         colors.forEach((hex, index) => {
             const red = Number.parseInt(hex.slice(1, 3), 16) / 255;
             const green = Number.parseInt(hex.slice(3, 5), 16) / 255;
             const blue = Number.parseInt(hex.slice(5, 7), 16) / 255;
             cr.setSourceRGB(red, green, blue);
-            cr.rectangle(index * (chipWidth + gap), 0, chipWidth, height);
+            const x = index * (chipWidth + gap);
+            const radius = 5;
+            cr.newPath();
+            cr.arc(x + chipWidth - radius, radius, radius, -Math.PI / 2, 0);
+            cr.arc(x + chipWidth - radius, height - radius, radius, 0, Math.PI / 2);
+            cr.arc(x + radius, height - radius, radius, Math.PI / 2, Math.PI);
+            cr.arc(x + radius, radius, radius, Math.PI, Math.PI * 1.5);
+            cr.closePath();
             cr.fill();
         });
     });
@@ -417,6 +424,7 @@ function addResetAll(group, history, parent, status) {
 export default class AuraPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         window.set_title('Aura Studio');
+        window.set_default_size(860, 640);
         const settings = this.getSettings();
         const tracked = [];
         const timers = new Set();

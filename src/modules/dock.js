@@ -18,10 +18,17 @@ export class FloatingDock {
         this._actor = new St.BoxLayout({style_class: 'aura-dock', reactive: true, track_hover: true,
             vertical: isVertical(config.dockPosition), x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER});
+        lifecycle.add(() => this._actor.destroy());
         lifecycle.add(() => theme.reset(this._actor));
         theme.styleDock(this._actor, config);
         this._render();
         Shell51.addChrome(lifecycle, this._actor, {trackFullscreen: config.dockIntelligentHide});
+        this._tooltip = new St.Label({style_class: 'aura-dock-tooltip', visible: false, reactive: false});
+        lifecycle.add(() => this._tooltip.destroy());
+        lifecycle.add(() => theme.reset(this._tooltip));
+        theme.styleDockTooltip(this._tooltip);
+        Shell51.addChrome(lifecycle, this._tooltip, {affectsStruts: false});
+        lifecycle.add(() => this._hideTooltip());
         lifecycle.add(() => this._itemsLifecycle?.dispose());
         this._position();
         lifecycle.connect(this._actor, 'notify::width', () => this._position());
@@ -44,6 +51,7 @@ export class FloatingDock {
             this._reveal = new St.Widget({reactive: true, track_hover: true,
                 x_align: Clutter.ActorAlign.FILL, y_align: Clutter.ActorAlign.FILL,
                 accessible_name: 'Reveal Aura Dock'});
+            lifecycle.add(() => this._reveal.destroy());
             Shell51.addChrome(lifecycle, this._reveal);
             this._positionReveal();
             lifecycle.connect(this._reveal, 'notify::hover', () => {
@@ -63,6 +71,7 @@ export class FloatingDock {
     }
 
     _render() {
+        this._hideTooltip();
         this._itemsLifecycle?.dispose();
         this._itemsLifecycle = new Lifecycle();
         this._actor.destroy_all_children();
@@ -92,6 +101,10 @@ export class FloatingDock {
             this._itemsLifecycle.add(() => this._theme.reset(button));
             this._theme.styleButton(button, this._config.dockIconSize);
             this._itemsLifecycle.connect(button, 'clicked', () => Shell51.activateApp(app));
+            this._itemsLifecycle.connect(button, 'notify::hover', () => {
+                if (button.hover) this._showTooltipLater(button, app.get_name());
+                else this._hideTooltip();
+            });
             if (this._config.dockMagnify) {
                 this._itemsLifecycle.connect(button, 'notify::hover', () => {
                     const scale = button.hover ? 1.16 : 1;
@@ -117,6 +130,33 @@ export class FloatingDock {
         }
     }
 
+    _showTooltipLater(button, label) {
+        this._hideTooltip();
+        this._tooltipScope = new Lifecycle();
+        this._tooltipScope.timeout(350, () => {
+            if (!button.hover) return;
+            this._tooltip.text = label;
+            this._tooltip.show();
+            const [x, y] = button.get_transformed_position();
+            const monitor = this._monitor();
+            const width = this._tooltip.get_preferred_width(-1)[1];
+            const height = this._tooltip.get_preferred_height(-1)[1];
+            const position = this._config.dockPosition;
+            const tipX = position === 'left' ? x + button.width + 10 :
+                position === 'right' ? x - width - 10 : x + (button.width - width) / 2;
+            const tipY = position === 'top' ? y + button.height + 10 :
+                position === 'bottom' ? y - height - 10 : y + (button.height - height) / 2;
+            this._tooltip.set_position(Math.max(monitor.x, Math.min(tipX, monitor.x + monitor.width - width)),
+                Math.max(monitor.y, Math.min(tipY, monitor.y + monitor.height - height)));
+        }, Shell51.timeoutSource);
+    }
+
+    _hideTooltip() {
+        this._tooltipScope?.dispose();
+        this._tooltipScope = null;
+        if (this._tooltip) this._tooltip.hide();
+    }
+
     _monitor() {
         return Shell51.monitorAt(this._config.dockMonitor);
     }
@@ -127,14 +167,15 @@ export class FloatingDock {
             return;
         const {dockPosition: position, dockLayout, dockIconSize} = this._config;
         const attached = dockLayout === 'attached';
-        const margin = attached ? 0 : 12;
-        const extent = dockIconSize + (attached ? 16 : 28);
+        const spacing = this._theme.spacing('dock');
+        const margin = attached ? 0 : Math.max(8, Math.round(spacing * 1.5));
+        const extent = dockIconSize + 2 * spacing + (attached ? 0 : 2 * margin);
         let x, y;
         if (position === 'top' || position === 'bottom') {
             x = monitor.x + Math.round((monitor.width - this._actor.width) / 2);
-            y = position === 'top' ? monitor.y + margin : monitor.y + monitor.height - extent - margin;
+            y = position === 'top' ? monitor.y + margin : monitor.y + monitor.height - (this._actor.height || extent) - margin;
         } else {
-            x = position === 'left' ? monitor.x + margin : monitor.x + monitor.width - extent - margin;
+            x = position === 'left' ? monitor.x + margin : monitor.x + monitor.width - (this._actor.width || extent) - margin;
             y = monitor.y + Math.round((monitor.height - this._actor.height) / 2);
         }
         this._actor.set_position(x, y);
