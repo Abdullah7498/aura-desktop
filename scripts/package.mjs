@@ -1,4 +1,4 @@
-import {cp, mkdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
+import {cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 
@@ -6,6 +6,24 @@ const uuid = 'aura-desktop@auradesktop.local';
 const output = `dist/${uuid}`;
 const archive = `dist/${uuid}.zip`;
 const marker = 'Aura Desktop user installation bundle. Do not edit generated bundle files.\n';
+async function checkBundleTree(root, relative = '') {
+    for (const entry of await readdir(join(root, relative), {withFileTypes: true})) {
+        const path = join(relative, entry.name);
+        const stats = await lstat(join(root, path));
+        if (stats.isSymbolicLink() || (!stats.isDirectory() && !stats.isFile()))
+            throw new Error(`Bundle contains an unsafe file type: ${path}`);
+        if (stats.isDirectory()) {
+            if (!['src', 'schemas', 'assets'].some(prefix => path === prefix || path.startsWith(`${prefix}/`)))
+                throw new Error(`Bundle contains an unexpected directory: ${path}`);
+            await checkBundleTree(root, path);
+        } else if (!((path.startsWith('src/') && path.endsWith('.js')) ||
+            (path.startsWith('assets/') && path.endsWith('.svg')) ||
+            path === 'schemas/org.gnome.shell.extensions.aura-desktop.gschema.xml' ||
+            ['metadata.json', 'extension.js', 'prefs.js', 'stylesheet.css', 'INSTALL_INFO'].includes(path))) {
+            throw new Error(`Bundle contains an unexpected file: ${path}`);
+        }
+    }
+}
 await mkdir('dist', {recursive: true});
 const temporary = join('dist', `.aura-build-${process.pid}`);
 const staged = `${temporary}/${uuid}`;
@@ -15,6 +33,7 @@ try {
     for (const path of ['metadata.json', 'extension.js', 'prefs.js', 'stylesheet.css', 'src', 'schemas', 'assets'])
         await cp(path, `${staged}/${path}`, {recursive: true});
     await writeFile(`${staged}/INSTALL_INFO`, marker);
+    await checkBundleTree(staged);
     const zip = spawnSync('zip', ['-qr', stagedZip, uuid], {cwd: temporary, stdio: 'inherit'});
     if (zip.error || zip.status !== 0)
         throw zip.error ?? new Error('zip failed; the zip utility is required to package Aura Desktop');

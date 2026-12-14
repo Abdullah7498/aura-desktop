@@ -12,6 +12,7 @@ import * as ShellRfkill from 'resource:///org/gnome/shell/ui/status/rfkill.js';
 import * as Screenshot from 'resource:///org/gnome/shell/ui/screenshot.js';
 import {Slider as ShellSlider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {spawn as shellSpawn} from 'resource:///org/gnome/shell/misc/util.js';
+import {windowIsMaximized, setWindowMaximized} from '../core/window-operations.js';
 
 /**
  * GNOME Shell 51 integration seam. Keep Shell UI imports and version-sensitive
@@ -126,8 +127,8 @@ export function workAreaForWindow(window) {
 
 export function moveResizeWindow(window, rect) {
     if (!window || !isNormalWindow(window) || window.is_fullscreen()) return false;
-    if (window.get_maximized() !== 0)
-        window.unmaximize(Meta.MaximizeFlags.BOTH);
+    if (windowIsMaximized(window))
+        setWindowMaximized(window, false);
     if (!window.allows_move() || !window.allows_resize()) return false;
     window.move_resize_frame(true, Math.round(rect.x), Math.round(rect.y),
         Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
@@ -143,7 +144,7 @@ export function isNormalWindow(window) {
 }
 
 export function isWindowMaximized(window) {
-    return !!window && window.get_maximized() !== 0;
+    return windowIsMaximized(window);
 }
 
 export function normalWindows() {
@@ -276,8 +277,8 @@ export function focusedWindow() {
 export function setWindowAction(window, action) {
     if (!window) return;
     if (action === 'minimize') window.minimize();
-    else if (action === 'maximize') window.maximize(Meta.MaximizeFlags.BOTH);
-    else if (action === 'unmaximize') window.unmaximize(Meta.MaximizeFlags.BOTH);
+    else if (action === 'maximize') setWindowMaximized(window, true);
+    else if (action === 'unmaximize') setWindowMaximized(window, false);
     else if (action === 'close') window.delete(global.get_current_time());
 }
 
