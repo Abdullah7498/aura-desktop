@@ -53,6 +53,8 @@ The consolidated integration review is in `docs/INTEGRATION_REPORT.md`. The `int
 
 The deep engineering audit is in `docs/ENGINEERING_AUDIT.md`, with a source feature matrix, GNOME 51.1 compatibility evidence, and security findings in the adjacent `FEATURE_MATRIX.md`, `GNOME_COMPATIBILITY.md`, and `SECURITY_AUDIT.md` files. Begin target testing with the cautious first-launch procedure in `docs/LOCAL_TESTING.md`.
 
+Aura Signature visual rules, preset palettes, and Fedora visual acceptance criteria are in `docs/DESIGN_SYSTEM.md`, `docs/THEME_PRESETS.md`, `docs/VISUAL_GUIDELINES.md`, and `docs/VISUAL_ACCEPTANCE.md`.
+
 ```sh
 npm test
 npm run check

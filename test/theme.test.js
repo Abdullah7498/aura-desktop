@@ -77,4 +77,10 @@ test('design tokens and engine restore pre-existing actor style', () => {
     engine.stylePanel(actor);
     engine.clear();
     assert.equal(actor.style, 'color: white;');
+    engine.styleDockTooltip(actor);
+    assert.match(actor.style, /background-color: #F5F1FB/);
+    engine.clear();
+    assert.equal(engine.motionDuration('island', 160), 160);
+    assert.equal(engine.motionDuration('island', 500), 500);
+    assert.equal(new ThemeEngine(resolveTheme(document, {reducedMotion: true})).motionDuration('island', 500), 0);
 });

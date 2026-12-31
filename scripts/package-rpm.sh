@@ -10,7 +10,7 @@ cleanup() { rm -rf -- "$work"; }
 trap cleanup EXIT
 stage="$work/aura-desktop-$version"
 mkdir -p "$stage"
-for path in metadata.json extension.js prefs.js src schemas assets README.md docs scripts aura-desktop.spec; do
+for path in metadata.json extension.js prefs.js stylesheet.css src schemas assets README.md docs scripts aura-desktop.spec; do
   cp -a "$root/$path" "$stage/$path"
 done
 tarball="$work/aura-desktop-$version.tar.gz"

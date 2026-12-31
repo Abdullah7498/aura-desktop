@@ -36,11 +36,12 @@ export class AuraControlCenter {
         const menu = this._panelButton.menu;
         const openMenu = menu.open.bind(menu);
         const closeMenu = menu.close.bind(menu);
-        menu.open = params => openMenu({...(params ?? {}), animate: this._config.controlCenterAnimations && params?.animate !== false});
+        const animate = this._config.controlCenterAnimations && this._theme.animationDuration('controlCenter') > 0;
+        menu.open = params => openMenu({...(params ?? {}), animate: animate && params?.animate !== false});
         menu.close = params => {
             if (typeof params === 'boolean')
-                return closeMenu({animate: params && this._config.controlCenterAnimations});
-            return closeMenu({...(params ?? {}), animate: this._config.controlCenterAnimations && params?.animate !== false});
+                return closeMenu({animate: params && animate});
+            return closeMenu({...(params ?? {}), animate: animate && params?.animate !== false});
         };
         const header = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         const headerBox = new St.BoxLayout({x_expand: true, y_align: Clutter.ActorAlign.CENTER});

@@ -1,3 +1,5 @@
+import {THEME_PRESETS} from './theme-presets.js';
+
 const PROFILE_DURATION = Object.freeze({lite: 70, balanced: 160, ultra: 260});
 
 function shadowCss(shadow) {
@@ -8,8 +10,10 @@ function shadowCss(shadow) {
 /** Apply the selected performance preset, then user overrides, to resolved theme tokens. */
 export function applyPerformanceSettings(theme, config) {
     const presetDuration = PROFILE_DURATION[config.performanceProfile] ?? PROFILE_DURATION.balanced;
+    const themeDuration = theme.tokens.animationDuration;
+    const explicitThemeDuration = themeDuration !== THEME_PRESETS[theme.preset].tokens.animationDuration;
     const requestedDuration = config.performanceAnimationDuration >= 0 ?
-        config.performanceAnimationDuration : presetDuration;
+        config.performanceAnimationDuration : explicitThemeDuration ? themeDuration : presetDuration;
     const duration = theme.reducedMotion ? 0 : requestedDuration;
     const components = Object.fromEntries(Object.entries(theme.components).map(([name, value]) => {
         let shadow = value.shadow;
@@ -20,7 +24,9 @@ export function applyPerformanceSettings(theme, config) {
             shadow = 'subtle';
         else if (config.performanceShadowMode === 'profile' && config.performanceProfile === 'ultra')
             shadow = 'medium';
-        return [name, {...value, animationDuration: duration, shadow, shadowCss: shadowCss(shadow)}];
+        const componentDuration = !theme.reducedMotion && value.animationDuration !== themeDuration ?
+            value.animationDuration : duration;
+        return [name, {...value, animationDuration: componentDuration, shadow, shadowCss: shadowCss(shadow)}];
     }));
     const tokens = {...theme.tokens, animationDuration: duration};
     if (config.performanceShadowMode === 'off' ||

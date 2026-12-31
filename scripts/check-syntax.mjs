@@ -29,6 +29,18 @@ for (const file of files) {
     }
 }
 console.log(`Syntax and local imports OK: ${files.length} JavaScript modules`);
+const css = (await readFile('stylesheet.css', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+if (/@import\b|url\s*\(/i.test(css))
+    throw new Error('Stylesheet may not import or load external resources');
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+if (rules.length === 0 || css.replace(/([^{}]+)\{([^{}]*)\}/g, '').trim())
+    throw new Error('Malformed Aura stylesheet blocks');
+for (const [, selector, body] of rules) {
+    if (!selector.trim().startsWith('.aura-')) throw new Error(`Unscoped Aura selector: ${selector.trim()}`);
+    for (const declaration of body.split(';').map(value => value.trim()).filter(Boolean))
+        if (!/^[a-z-]+:\s*[^;{}]+$/.test(declaration)) throw new Error(`Malformed CSS declaration: ${declaration}`);
+}
+console.log(`Stylesheet structure OK: ${rules.length} Aura-scoped rules`);
 const shell = spawnSync('bash', ['-n', 'scripts/install.sh', 'scripts/uninstall.sh', 'scripts/rollback.sh'],
     {stdio: 'inherit'});
 if (shell.error || shell.status !== 0) {

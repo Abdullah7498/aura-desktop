@@ -14,6 +14,7 @@
 - Isolate module startup and teardown failures. Log structured errors and keep unrelated modules available.
 - Keep `src/core/refresh-policy.js` limited to settings handled by their active module through a change signal. Validate those settings on change; structural or theme changes still require a runtime rebuild.
 - Focus Mode must restore GNOME's prior notification banner preference when Aura is disabled, including during a configuration rebuild.
+- Keep Aura Shell CSS scoped to `aura-` actor classes. Bundle `stylesheet.css` in every package and verify style changes in GNOME Shell; structural CSS lint is not a runtime rendering test.
 
 ## Development workflow
 
