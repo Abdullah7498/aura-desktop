@@ -2,7 +2,7 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
-import Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {DEFAULT_CANVAS, validateCanvas, validateContext, validateEdge, validateFlow, makeSnapshot, validateSnapshot} from '../core/innovations-model.js';
 import * as Shell51 from '../compat/shell51.js';
 import {findSpacesProfile} from '../core/spaces-model.js';
