@@ -6,9 +6,13 @@ backup=${1:-}
 [[ -n "$backup" && -d "$backup" ]] || { echo "Usage: $0 BACKUP_DIRECTORY" >&2; exit 2; }
 [[ -f "$backup/metadata.json" ]] || { echo 'Backup metadata.json is missing.' >&2; exit 2; }
 [[ ! -L "$backup" && -z "$(find "$backup" -type l -print -quit)" ]] || { echo 'Backup symlinks are not allowed.' >&2; exit 2; }
+for required in extension.js prefs.js stylesheet.css src/core/runtime.js schemas/org.gnome.shell.extensions.aura-desktop.gschema.xml; do
+  [[ -f "$backup/$required" ]] || { echo "Backup is missing $required." >&2; exit 2; }
+done
 grep -Fq '"uuid": "aura-desktop@auradesktop.local"' "$backup/metadata.json" || { echo 'Backup UUID does not match Aura Desktop.' >&2; exit 2; }
 base="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
 target="$base/$uuid"
+[[ ! -L "$target" ]] || { echo 'Extension path is a symlink; refusing to replace it.' >&2; exit 2; }
 backup_root="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/aura-desktop-backups"
 mkdir -p "$base" "$backup_root"
 stage=$(mktemp -d "$base/.aura-rollback.XXXXXX")

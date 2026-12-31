@@ -6,6 +6,6 @@
   "scripts": {
     "test": "node --test",
     "check": "npm test && node scripts/check-syntax.mjs && glib-compile-schemas --strict --dry-run schemas",
-    "package": "node scripts/package.mjs"
+    "package": "node scripts/package.mjs && node scripts/verify-package.mjs"
   }
 }

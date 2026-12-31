@@ -4,6 +4,7 @@ set -euo pipefail
 uuid='aura-desktop@auradesktop.local'
 base="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions"
 target="$base/$uuid"
+[[ ! -L "$target" ]] || { echo 'Extension path is a symlink; refusing to move it.' >&2; exit 2; }
 backup_root="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/aura-desktop-backups"
 if [[ ! -e "$target" ]]; then
   echo 'Aura Desktop is not installed for this user.'
